@@ -22,8 +22,8 @@
   var DEFAULTS = {
     enabled: true,
     edges: "sides",
-    brightness: 55,
-    saturation: 130,
+    brightness: 85,
+    saturation: 115,
     blur: 40,
     updatesPerSecond: 15,
     detectBars: true,
@@ -344,13 +344,13 @@
     band.setAttribute(ATTR, edge);
     band.style.cssText = "position:absolute;overflow:hidden;display:none";
 
-    // Glow: further out, soft and darker. Faint at the picture, where the
-    // edge layer is, strongest a little way out, fading to black outside.
+    // Glow: the rest of the bar, a softer copy of the picture's side. It
+    // fills the bar to its outer edge rather than fading to black.
     var glowBox = document.createElement("div");
     glowBox.style.cssText = "position:absolute;inset:0;overflow:hidden";
     mask(
       glowBox,
-      "linear-gradient(" + TOWARD_OUTSIDE[edge] + ", rgba(0,0,0,.85) 0px, #000 " + EDGE_REACH + "px, rgba(0,0,0,.55) 55%, transparent 100%)",
+      "linear-gradient(" + TOWARD_OUTSIDE[edge] + ", rgba(0,0,0,.85) 0px, #000 " + EDGE_REACH + "px, #000 100%)",
     );
     var glow = layerCanvas(edge, "glow");
     glowBox.appendChild(glow);

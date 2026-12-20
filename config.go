@@ -27,8 +27,8 @@ func DefaultConfig() Config {
 	return Config{
 		Enabled:          true,
 		Edges:            "sides",
-		Brightness:       55,
-		Saturation:       130,
+		Brightness:       85,
+		Saturation:       115,
 		Blur:             40,
 		UpdatesPerSecond: 15,
 		DetectBars:       true,

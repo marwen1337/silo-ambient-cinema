@@ -1,6 +1,6 @@
 {
   "plugin_id": "marwen1337.ambient-cinema",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "category": "Playback",
@@ -115,9 +115,9 @@
           {
             "key": "brightness",
             "label": "Brightness (%)",
-            "description": "How bright the glow is compared with the picture.",
+            "description": "How bright the glow is compared with the picture. 100 is as bright as the picture.",
             "control": "ADMIN_FORM_CONTROL_NUMBER",
-            "default_value": 55,
+            "default_value": 85,
             "validation": {
               "has_min": true,
               "min": 10,
@@ -130,7 +130,7 @@
             "label": "Saturation (%)",
             "description": "100 keeps the picture's colours; higher values make the glow more vivid.",
             "control": "ADMIN_FORM_CONTROL_NUMBER",
-            "default_value": 130,
+            "default_value": 115,
             "validation": {
               "has_min": true,
               "min": 50,
