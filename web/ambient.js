@@ -83,7 +83,23 @@
   // picture-in-picture host lack one of those classes.
   function findContainer() {
     var video = document.querySelector(".player-container.hud > video");
-    return video ? video.parentElement : null;
+    if (video) {
+      state.match = "player-container";
+      return video.parentElement;
+    }
+    // Fallback for other Silo versions: a <video> whose box covers most of
+    // the window is the player, and its parent is the player's frame.
+    var videos = document.getElementsByTagName("video");
+    var area = window.innerWidth * window.innerHeight;
+    for (var i = 0; i < videos.length; i++) {
+      var r = videos[i].getBoundingClientRect();
+      if (area > 0 && r.width * r.height >= area * 0.6 && videos[i].parentElement) {
+        state.match = "large-video";
+        return videos[i].parentElement;
+      }
+    }
+    state.match = videos.length ? "no large video (" + videos.length + " found)" : "no video";
+    return null;
   }
 
   function videoOf(container) {
@@ -160,6 +176,7 @@
       data = ctx.getImageData(0, 0, w, h).data;
     } catch (e) {
       // A cross-origin stream cannot be read back; keep the geometry only.
+      state.detect = "unreadable: " + (e && e.name ? e.name : e);
       return;
     }
 
@@ -178,7 +195,12 @@
 
     var left = 0;
     while (left < w && columnDark(left)) left++;
-    if (left >= w) return; // all dark: a fade to black, keep what we have
+    if (left >= w) {
+      // All dark: a fade to black, keep what we have. A frame that is always
+      // dark here usually means the canvas cannot be read (WebGPU).
+      state.detect = "all dark";
+      return;
+    }
     var right = w - 1;
     while (right > left && columnDark(right)) right--;
     var top = 0;
@@ -215,6 +237,9 @@
       Math.abs(c.y1 - found.y1) < 0.02;
     state.candidate = found;
     if (same) state.content = found;
+    state.detect = "content " + [found.x0, found.x1, found.y0, found.y1].map(function (v) {
+      return v.toFixed(3);
+    }).join(" ");
   }
 
   function resetDetection() {
@@ -361,6 +386,12 @@
       place(b.bottom, 0, 0, 0, 0);
     }
     state.overlay.style.opacity = lit ? "1" : "0";
+    state.last = {
+      lit: lit,
+      source: source.el.tagName.toLowerCase() + " " + source.width + "x" + source.height,
+      container: Math.round(box.width) + "x" + Math.round(box.height),
+      picture: [px0, py0, px1, py1].map(Math.round).join(","),
+    };
   }
 
   // ------------------------------------------------------------------ loop
@@ -379,17 +410,28 @@
         removeOverlay();
         resetDetection();
       }
+      state.reason = "no player found: " + state.match;
       schedule(IDLE_POLL_MS);
       return;
     }
     if (container !== state.container) resetDetection();
     var video = videoOf(container);
     if (!video) {
+      state.reason = "player has no <video> child";
       schedule(IDLE_POLL_MS);
       return;
     }
     ensureOverlay(container, video);
     var source = state.enabled && !document.hidden && fullscreenOk(container) ? sourceOf(container, video) : null;
+    state.reason = !state.enabled
+      ? "switched off (A key)"
+      : document.hidden
+        ? "tab hidden"
+        : !fullscreenOk(container)
+          ? "waiting for fullscreen"
+          : !source
+            ? "no picture yet (video readyState " + video.readyState + ", no visible engine canvas)"
+            : "drawing";
     if (!source) {
       state.overlay.style.opacity = "0";
       schedule(IDLE_POLL_MS);
@@ -406,6 +448,51 @@
     state.timer = window.setTimeout(function () {
       window.requestAnimationFrame(tick);
     }, ms);
+  }
+
+  // ------------------------------------------------------------ diagnose
+
+  // window.__siloAmbientCinema.diagnose() in the console of the Silo page
+  // (or ambientDebug() on the Cinema page) explains why nothing is drawn.
+  function diagnose() {
+    var container = findContainer();
+    var video = container ? videoOf(container) : null;
+    var info = {
+      version: config.version || "dev",
+      config: config,
+      enabled: state.enabled,
+      status: state.reason || "starting",
+      player: state.match,
+      overlay: !!(state.overlay && state.overlay.isConnected),
+      overlayOpacity: state.overlay ? state.overlay.style.opacity : null,
+      last: state.last || null,
+      detection: state.detect || "not run yet",
+    };
+    if (container) {
+      info.containerClass = container.className;
+      info.containerChildren = Array.prototype.map.call(container.children, function (el) {
+        return el.tagName.toLowerCase() + (el.getAttribute(ATTR) ? "[ambient " + el.getAttribute(ATTR) + "]" : "");
+      }).join(" ");
+    }
+    if (video) {
+      info.video = {
+        readyState: video.readyState,
+        size: video.videoWidth + "x" + video.videoHeight,
+        objectFit: window.getComputedStyle(video).objectFit,
+        visibility: window.getComputedStyle(video).visibility,
+        src: (video.currentSrc || "").split(":")[0] || "none",
+      };
+      var surface = video.previousElementSibling;
+      if (surface && surface.tagName === "DIV") {
+        info.engine = {
+          display: surface.style.display || "shown",
+          canvases: Array.prototype.map.call(surface.querySelectorAll("canvas"), function (c) {
+            return c.width + "x" + c.height + (c.style.display === "none" ? " hidden" : "");
+          }),
+        };
+      }
+    }
+    return info;
   }
 
   // ---------------------------------------------------------------- toggle
@@ -478,7 +565,11 @@
     isEnabled: function () {
       return state.enabled;
     },
+    diagnose: diagnose,
   };
 
+  if (window.console && console.info) {
+    console.info("[Ambient Cinema] " + (config.version || "dev") + " loaded. Diagnose: __siloAmbientCinema.diagnose()");
+  }
   schedule(0);
 })();

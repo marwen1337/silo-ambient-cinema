@@ -228,6 +228,7 @@ silo.example.com {
 
 - **Kein Eintrag „Cinema“ in der Seitenleiste:** Prüfe, ob das Plugin unter **Administration → Plugins → Installiert** aktiviert ist, und lade die Seite neu.
 - **Kein Schein:** Das Kinolicht leuchtet nur, wenn neben dem Bild wirklich Platz ist. Ein 16:9-Film auf einem 16:9-Bildschirm füllt alles aus. Bei Breitbildfilmen (21:9) liegen die Balken oben und unten, die leuchten nur mit **Where to glow → All sides**. Prüfe auch, ob du das Kinolicht mit **A** ausgeschaltet hast.
+- **Diagnose:** Öffne die Entwicklertools des Browsers (`F12`) und wechsle zur Konsole. Auf der Cinema-Seite tippst du `ambientDebug()`, auf Silos normaler Adresse (mit Reverse Proxy) `__siloAmbientCinema.diagnose()`. Unter `status` steht, warum nichts gezeichnet wird, darunter, welchen Player und welche Bildquelle das Skript gefunden hat. Die Zeile `[Ambient Cinema] … loaded` in der Konsole zeigt, dass das Skript geladen wurde.
 - **Das Plugin startet nicht:** Unter **Administration → Plugins → Ambient Cinema** zeigt Silo den Status und Fehler an.
 
 ## Entwicklung

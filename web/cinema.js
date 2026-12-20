@@ -132,6 +132,22 @@
     }
   });
 
+  // Typed in the console of the Cinema page: what the script in the frame sees.
+  window.ambientDebug = function () {
+    try {
+      var api = frame.contentWindow.__siloAmbientCinema;
+      if (!api) {
+        var loaded = !!frame.contentDocument.getElementById(SCRIPT_ID);
+        return loaded
+          ? "ambient.js is in the Silo frame but did not start. Check the console for errors and that " + scriptURL + " loads."
+          : "ambient.js was not added to the Silo frame yet.";
+      }
+      return api.diagnose ? api.diagnose() : "ambient.js is too old to diagnose.";
+    } catch (e) {
+      return "The Silo frame cannot be read: " + e;
+    }
+  };
+
   var start = pathFromHash();
   if (isSignedOutPage(start.split(/[?#]/)[0])) {
     leave(start);
