@@ -3,7 +3,7 @@
     {
       "manifest": {
         "plugin_id": "marwen1337.ambient-cinema",
-        "version": "0.1.4",
+        "version": "0.1.5",
         "silo_api_version": "v1",
         "supported_platforms": [
           {
@@ -72,9 +72,9 @@
                 {
                   "key": "brightness",
                   "label": "Brightness (%)",
-                  "description": "How bright the glow is compared with the picture.",
+                  "description": "How bright the glow is compared with the picture. 100 is as bright as the picture.",
                   "control": 4,
-                  "default_value": 55,
+                  "default_value": 85,
                   "validation": {
                     "has_min": true,
                     "min": 10,
@@ -87,7 +87,7 @@
                   "label": "Saturation (%)",
                   "description": "100 keeps the picture's colours; higher values make the glow more vivid.",
                   "control": 4,
-                  "default_value": 130,
+                  "default_value": 115,
                   "validation": {
                     "has_min": true,
                     "min": 50,
@@ -184,31 +184,31 @@
         }
       },
       "repo_url": "https://github.com/marwen1337/silo-ambient-cinema",
-      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/checksums.txt",
+      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/checksums.txt",
       "binaries": {
         "darwin/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-darwin-arm64",
-          "checksum": "63c1d796b8b2cdeaa4e7b25dbde9aab0670be527308a6103ea7c4e0ea1b17e4c"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-darwin-arm64",
+          "checksum": "5331045713e71e80fb07c536de6b6e69bb0eb5eed9529e48e91c05e1e62bc483"
         },
         "freebsd/amd64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-freebsd-amd64",
-          "checksum": "b444f0239112a11edc061f3cf3d05193f07f14fb31e48ee5c08a916ef8301c60"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-freebsd-amd64",
+          "checksum": "93d372e1d7873797f7c15cb3a1516c3484b977de0d63e3741e6d372ae1df8a18"
         },
         "freebsd/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-freebsd-arm64",
-          "checksum": "f6da7db96ca1078f514fb73b513de858186d5d1bb3489e6af66e1b7691734906"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-freebsd-arm64",
+          "checksum": "81be520cf7d9bd16a89619a1d5209e866d842cb408443ec6a10a0fc4698c0ca3"
         },
         "linux/amd64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-linux-amd64",
-          "checksum": "2858c9f0689e69f69f116962c9af86850433fcfe8e14fd79c88f884146e36331"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-linux-amd64",
+          "checksum": "9dfbe7e2d9d624e497bfa3a5782c79ebe744ed11fa8e9a3c44b28170f59203d8"
         },
         "linux/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-linux-arm64",
-          "checksum": "1316ae8a4e7eedae9ba268e47a4b9cc774c3896e9ed971e3ee5dd9a08e338458"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-linux-arm64",
+          "checksum": "e10e21b0503a49b1c676e6d5887bb7846ae2302a9a35aecdafeae13446455da5"
         }
       },
-      "tag": "v0.1.4",
-      "source_commit": "09864a2ff71f63c9b747ac632483a7263aa60d68"
+      "tag": "v0.1.5",
+      "source_commit": "745823660fa44d209f695956b6dfda94d215f4c9"
     }
   ]
 }
