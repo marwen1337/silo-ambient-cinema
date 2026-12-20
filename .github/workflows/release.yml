@@ -1,41 +1,35 @@
 name: Release
 
-# A release is a commit on main that raises manifest.json "version", tagged
-# v<version>. Silo's shared plugin workflow checks the tag, builds the
-# binaries for every platform, signs them with a Sigstore build-provenance
-# attestation and publishes the GitHub release. The second job then points
-# repository.json at that release.
+# A release needs no tag pushed by hand: when a push to main raises
+# manifest.json "version", this workflow builds the binaries for every
+# platform, creates the tag and the GitHub release v<version>, and points
+# repository.json at it. "Run workflow" in the Actions tab does the same for
+# the current main, for example to retry a failed run.
 on:
   push:
-    tags:
-      - "v*"
+    branches:
+      - main
+    paths:
+      - manifest.json
+      - .github/workflows/release.yml
+  workflow_dispatch:
 
 permissions: {}
 
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   release:
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    # Always @main: the signature records this workflow at refs/heads/main.
-    # No dispatch_token: this plugin is not in Silo's own catalog, so the
-    # catalog notification is skipped.
-    uses: Silo-Server/.github/.github/workflows/plugin-release.yml@main
-
-  repository-json:
-    name: Update repository.json
-    needs: release
-    # Prereleases stay out of the repository index.
-    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: write
     env:
       GOWORK: "off"
-      TAG: ${{ github.ref_name }}
       GH_TOKEN: ${{ github.token }}
+      PLATFORMS: linux/amd64 linux/arm64 darwin/arm64 freebsd/amd64 freebsd/arm64
     steps:
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,44 +37,115 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: go.mod
-
-      - name: Configure module resolution
-        run: |
-          go env -w GOPROXY=direct
-          go env -w GOPRIVATE=github.com/Silo-Server/*
-          go env -w GONOSUMDB=github.com/Silo-Server/*
-
-      - name: Download the release's checksums
+      - name: Decide what to release
+        id: plan
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/release"
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt --dir "$RUNNER_TEMP/release"
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -qx plugin.sigstore.json; then
-            echo "BUNDLE=true" >> "$GITHUB_ENV"
-          else
-            echo "BUNDLE=false" >> "$GITHUB_ENV"
+          version="$(jq -er '.version' manifest.json)"
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'
+          if ! [[ "$version" =~ $semver ]]; then
+            echo "::error file=manifest.json::version '${version}' is not MAJOR.MINOR.PATCH[-PRERELEASE]."
+            exit 1
           fi
-          # The manifest as released, even if main has moved on since.
-          git show "${GITHUB_SHA}:manifest.json" > "$RUNNER_TEMP/release/manifest.json"
+          tag="v${version}"
+          if [ "$version" = "0.0.0" ]; then
+            echo "Version 0.0.0 is the development version; nothing to release."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release ${tag} already exists; nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Build the tagged commit if the tag already exists, else main.
+          if git rev-parse --verify --quiet "refs/tags/${tag}^{commit}" >/dev/null; then
+            commit="$(git rev-parse "refs/tags/${tag}^{commit}")"
+            tagged="$(git show "${commit}:manifest.json" | jq -r '.version')"
+            if [ "$tagged" != "$version" ]; then
+              echo "::error::Tag ${tag} exists at ${commit}, whose manifest.json says ${tagged}."
+              exit 1
+            fi
+          else
+            commit="$(git rev-parse HEAD)"
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          {
+            echo "skip=false"
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "commit=${commit}"
+            echo "prerelease=${prerelease}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing ${tag} from ${commit}."
 
-      - name: Write repository.json
+      - name: Check out the release commit
+        if: steps.plan.outputs.skip == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.plan.outputs.commit }}
+          path: build
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.plan.outputs.skip == 'false'
+        with:
+          go-version-file: build/go.mod
+          cache: false
+
+      - name: Test and build
+        if: steps.plan.outputs.skip == 'false'
+        working-directory: build
+        env:
+          VERSION: ${{ steps.plan.outputs.version }}
+          CGO_ENABLED: "0"
+          GOFLAGS: -mod=readonly
         run: |
+          set -euo pipefail
+          go test ./...
+          mkdir -p "$RUNNER_TEMP/dist"
+          names=()
+          for platform in $PLATFORMS; do
+            goos="${platform%/*}"
+            goarch="${platform#*/}"
+            name="plugin-${goos}-${goarch}"
+            GOOS="$goos" GOARCH="$goarch" \
+              go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o "$RUNNER_TEMP/dist/${name}" .
+            names+=("$name")
+          done
+          (cd "$RUNNER_TEMP/dist" && sha256sum "${names[@]}" > checksums.txt && cat checksums.txt)
+          cp manifest.json "$RUNNER_TEMP/manifest.json"
+
+      - name: Publish the release
+        if: steps.plan.outputs.skip == 'false'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+          PRERELEASE: ${{ steps.plan.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          flags=(--repo "$GITHUB_REPOSITORY" --title "$TAG" --target "$COMMIT" --generate-notes)
+          if [ "$PRERELEASE" = "true" ]; then
+            flags+=(--prerelease)
+          fi
+          gh release create "$TAG" "${flags[@]}" "$RUNNER_TEMP"/dist/*
+
+      - name: Point repository.json at the release
+        if: steps.plan.outputs.skip == 'false' && steps.plan.outputs.prerelease == 'false'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
           go run ./cmd/repository-json \
-            -manifest "$RUNNER_TEMP/release/manifest.json" \
+            -manifest "$RUNNER_TEMP/manifest.json" \
             -repo "$GITHUB_REPOSITORY" \
             -tag "$TAG" \
-            -checksums "$RUNNER_TEMP/release/checksums.txt" \
-            -commit "$GITHUB_SHA" \
-            -bundle="$BUNDLE" \
+            -checksums "$RUNNER_TEMP/dist/checksums.txt" \
+            -commit "$COMMIT" \
             -out repository.json
           cat repository.json
-
-      - name: Commit to main
-        run: |
-          set -euo pipefail
           if git diff --quiet -- repository.json; then
             echo "repository.json already points at ${TAG}."
             exit 0
@@ -89,4 +154,5 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add repository.json
           git commit -m "repository.json: ${TAG}"
+          git pull --rebase origin main
           git push origin HEAD:main

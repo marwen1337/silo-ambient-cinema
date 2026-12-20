@@ -251,8 +251,12 @@ Das Skript hängt an Silos Player-Markup: Es sucht einen `.player-container.hud`
 
 ### Release
 
-1. Erhöhe `version` in `manifest.json` und committe das auf `main`.
-2. Tagge genau diesen Commit mit `v<version>` (z. B. `git tag v0.1.1 && git push origin v0.1.1`).
-3. Der Workflow **Release** baut die Binaries über Silos gemeinsamen Release-Workflow. Er signiert sie mit einer Sigstore-Attestation und veröffentlicht das GitHub-Release. Danach aktualisiert er `repository.json` auf `main`. Silo bietet das Update dann von selbst an.
+Tags von Hand sind nicht nötig:
 
-Prereleases (`v0.2.0-rc.1`) werden gebaut, landen aber nicht in `repository.json`.
+1. Erhöhe `version` in `manifest.json` auf `main`, z. B. direkt im GitHub-Webeditor.
+2. Der Workflow **Release** erkennt die neue Version. Er testet und baut die Binaries für alle Plattformen und legt Tag und GitHub-Release `v<version>` an. Danach aktualisiert er `repository.json` auf `main`. Silo bietet das Update dann von selbst an.
+3. Schlägt ein Lauf fehl, startest du ihn unter **Actions → Release → Run workflow** neu. Ein Release, das es schon gibt, wird nicht doppelt gebaut.
+
+Prereleases (`0.2.0-rc.1`) werden gebaut, landen aber nicht in `repository.json`. Die Version `0.0.0` gilt als Entwicklungsstand und wird nie veröffentlicht.
+
+Die Releases sind nicht mit Sigstore signiert. Silo führt das Plugin deshalb als unsigniert. Für Plugins außerhalb von Silos eigenem Katalog ist das der Normalfall.
