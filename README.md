@@ -88,14 +88,14 @@ Die ID bleibt gleich, solange du das Plugin nicht deinstallierst und neu install
 
 ### Traefik
 
-Statische Konfiguration (Plugin [kelnei/rewrite-body](https://github.com/kelnei/rewrite-body), eine gepflegte Fork von packruler/rewrite-body):
+Statische Konfiguration (Plugin [packruler/rewrite-body](https://plugins.traefik.io/plugins/6294728effc0cd18356a97c3/rewrite-body-with-compression-support) aus dem Traefik-Plugin-Katalog). Traefik lädt Plugins nur aus diesem Katalog; Forks, die dort nicht gelistet sind, schlagen beim Start mit „Unknown plugin“ fehl, und Traefik schaltet dann **alle** Plugins ab:
 
 ```yaml
 experimental:
   plugins:
     rewrite-body:
-      moduleName: github.com/kelnei/rewrite-body
-      version: v1.3.2
+      moduleName: github.com/packruler/rewrite-body
+      version: v1.2.0
 ```
 
 Dynamische Konfiguration (Dateiprovider, Traefik v3). Der zusätzliche Router greift nur bei Seitenaufrufen des Browsers, nicht bei API-Aufrufen, Bildern oder Videos. `entryPoints` und `tls` übernimmst du von deinem bestehenden Silo-Router:
@@ -140,8 +140,8 @@ services:
     image: traefik:v3
     command:
       # … deine bisherigen Parameter …
-      - --experimental.plugins.rewrite-body.modulename=github.com/kelnei/rewrite-body
-      - --experimental.plugins.rewrite-body.version=v1.3.2
+      - --experimental.plugins.rewrite-body.modulename=github.com/packruler/rewrite-body
+      - --experimental.plugins.rewrite-body.version=v1.2.0
 ```
 
 Traefik lädt das Plugin beim Start von GitHub herunter, braucht dafür also einmal Internetzugang. Nach dem Ändern startest du Traefik neu: `docker compose up -d traefik`.
