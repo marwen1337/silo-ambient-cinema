@@ -125,7 +125,12 @@ jobs:
           PRERELEASE: ${{ steps.plan.outputs.prerelease }}
         run: |
           set -euo pipefail
-          flags=(--repo "$GITHUB_REPOSITORY" --title "$TAG" --target "$COMMIT" --generate-notes)
+          flags=(--repo "$GITHUB_REPOSITORY" --title "$TAG" --notes "Ambient Cinema ${TAG}. Install it through repository.json or upload the binary for your platform; see the README.")
+          if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null; then
+            flags+=(--verify-tag)
+          else
+            flags+=(--target "$COMMIT")
+          fi
           if [ "$PRERELEASE" = "true" ]; then
             flags+=(--prerelease)
           fi
