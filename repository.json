@@ -1,3 +1,214 @@
 {
-  "plugins": []
+  "plugins": [
+    {
+      "manifest": {
+        "plugin_id": "marwen1337.ambient-cinema",
+        "version": "0.1.0",
+        "silo_api_version": "v1",
+        "supported_platforms": [
+          {
+            "os": "darwin",
+            "arch": "arm64"
+          },
+          {
+            "os": "freebsd",
+            "arch": "amd64"
+          },
+          {
+            "os": "freebsd",
+            "arch": "arm64"
+          },
+          {
+            "os": "linux",
+            "arch": "amd64"
+          },
+          {
+            "os": "linux",
+            "arch": "arm64"
+          }
+        ],
+        "capabilities": [
+          {
+            "type": "http_routes.v1",
+            "id": "web",
+            "display_name": "Ambient lighting script",
+            "description": "Serves the ambient lighting script, the Cinema page and its settings."
+          }
+        ],
+        "global_config_schema": [
+          {
+            "key": "appearance",
+            "title": "Appearance",
+            "description": "How the glow beside the picture looks. Changes apply when a player page is next loaded.",
+            "json_schema": "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"edges\":{\"type\":\"string\",\"enum\":[\"sides\",\"all\"]},\"brightness\":{\"type\":\"number\",\"minimum\":10,\"maximum\":100},\"saturation\":{\"type\":\"number\",\"minimum\":50,\"maximum\":250},\"blur\":{\"type\":\"number\",\"minimum\":0,\"maximum\":120},\"updates_per_second\":{\"type\":\"number\",\"minimum\":1,\"maximum\":30},\"detect_bars\":{\"type\":\"boolean\"},\"fullscreen_only\":{\"type\":\"boolean\"}},\"additionalProperties\":false}",
+            "admin_form": {
+              "fields": [
+                {
+                  "key": "enabled",
+                  "label": "Glow on by default",
+                  "description": "Viewers can still switch it on or off in the player with the A key; that choice is kept in their browser.",
+                  "control": 5,
+                  "default_value": true
+                },
+                {
+                  "key": "edges",
+                  "label": "Where to glow",
+                  "description": "Which empty bars around the picture are lit.",
+                  "control": 6,
+                  "default_value": "sides",
+                  "options": [
+                    {
+                      "value": "sides",
+                      "label": "Left and right",
+                      "description": "Bars beside a picture that is narrower than the screen."
+                    },
+                    {
+                      "value": "all",
+                      "label": "All sides",
+                      "description": "Also the bars above and below a wide film."
+                    }
+                  ]
+                },
+                {
+                  "key": "brightness",
+                  "label": "Brightness (%)",
+                  "description": "How bright the glow is compared with the picture.",
+                  "control": 4,
+                  "default_value": 55,
+                  "validation": {
+                    "has_min": true,
+                    "min": 10,
+                    "has_max": true,
+                    "max": 100
+                  }
+                },
+                {
+                  "key": "saturation",
+                  "label": "Saturation (%)",
+                  "description": "100 keeps the picture's colours; higher values make the glow more vivid.",
+                  "control": 4,
+                  "default_value": 130,
+                  "validation": {
+                    "has_min": true,
+                    "min": 50,
+                    "has_max": true,
+                    "max": 250
+                  }
+                },
+                {
+                  "key": "blur",
+                  "label": "Blur (px)",
+                  "description": "How soft the glow is.",
+                  "control": 4,
+                  "default_value": 40,
+                  "validation": {
+                    "has_min": true,
+                    "has_max": true,
+                    "max": 120
+                  }
+                },
+                {
+                  "key": "updates_per_second",
+                  "label": "Updates per second",
+                  "description": "How often the glow follows the picture. Lower values save power; changes still fade smoothly.",
+                  "control": 4,
+                  "default_value": 10,
+                  "validation": {
+                    "has_min": true,
+                    "min": 1,
+                    "has_max": true,
+                    "max": 30
+                  }
+                },
+                {
+                  "key": "detect_bars",
+                  "label": "Detect black bars inside the video",
+                  "description": "Also lights bars that are part of the video itself, such as a 4:3 show stored as a 16:9 file.",
+                  "control": 5,
+                  "default_value": true
+                },
+                {
+                  "key": "fullscreen_only",
+                  "label": "Only in fullscreen",
+                  "description": "Glow only while the browser is in fullscreen, not in the player window.",
+                  "control": 5,
+                  "default_value": false
+                }
+              ],
+              "submit_label": "Save appearance"
+            }
+          }
+        ],
+        "http_routes": [
+          {
+            "id": "entry",
+            "method": "GET",
+            "path": "/",
+            "access": "authenticated",
+            "navigable": true,
+            "navigation_label": "Cinema",
+            "navigation_kind": "user"
+          },
+          {
+            "id": "cinema-page",
+            "method": "GET",
+            "path": "/cinema",
+            "access": "public"
+          },
+          {
+            "id": "cinema-script",
+            "method": "GET",
+            "path": "/cinema.js",
+            "access": "public"
+          },
+          {
+            "id": "ambient-script",
+            "method": "GET",
+            "path": "/ambient.js",
+            "access": "public"
+          }
+        ],
+        "category": "Playback",
+        "presentation": {
+          "display_name": "Ambient Cinema",
+          "summary": "Fills the black bars beside the picture with a soft glow in the film's own colours, like YouTube's ambient mode.",
+          "description_markdown": "Ambient Cinema lights the empty bars beside (and optionally above and below) the picture in Silo's web player with a blurred, mirrored copy of the picture's edges, so a 4:3 show or a 16:9 film on an ultrawide screen no longer sits in a black void.\n\nSilo has no way for a plugin to add scripts to its web app, so the plugin brings its own entry point: a **Cinema** page in the sidebar that opens Silo with the effect switched on. A reverse proxy can instead add the script to every page (see the README).\n\nThe effect runs entirely in the browser; the plugin only serves the script and your settings. It works in the web app only, not in the native apps.",
+          "setup_markdown": "1. Install the plugin and enable it.\n2. Optionally adjust the look under **Appearance**.\n3. Open **Cinema** in the sidebar (or bookmark that page) and play something. Press **A** in the player to switch the glow on or off.\n4. For the effect on Silo's normal address instead, add the script with your reverse proxy as described in the README.",
+          "homepage_url": "https://github.com/marwen1337/silo-ambient-cinema",
+          "source_url": "https://github.com/marwen1337/silo-ambient-cinema",
+          "support_url": "https://github.com/marwen1337/silo-ambient-cinema/issues",
+          "changelog_url": "https://github.com/marwen1337/silo-ambient-cinema/releases",
+          "publisher_name": "marwen1337",
+          "publisher_url": "https://github.com/marwen1337",
+          "license_spdx": "NOASSERTION"
+        }
+      },
+      "repo_url": "https://github.com/marwen1337/silo-ambient-cinema",
+      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.0/checksums.txt",
+      "binaries": {
+        "darwin/arm64": {
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.0/plugin-darwin-arm64",
+          "checksum": "70e17615e6710b4eb4e0a0cbdaa37809e8de7ab2e19afbdf804ff57b246f26ba"
+        },
+        "freebsd/amd64": {
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.0/plugin-freebsd-amd64",
+          "checksum": "ddd6a0b47a95ae4babef59a3a163627e92d23917249640fbb6728f2831887370"
+        },
+        "freebsd/arm64": {
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.0/plugin-freebsd-arm64",
+          "checksum": "ac898c6514feedc646ea6fa13756ed3ce6b7058f35f88ae2ae52ccfdad26f490"
+        },
+        "linux/amd64": {
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.0/plugin-linux-amd64",
+          "checksum": "dc0e1540c9a6fda5ef40dd6f4a0f068daa0a4316acce87c335b1d34d2d37b556"
+        },
+        "linux/arm64": {
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.0/plugin-linux-arm64",
+          "checksum": "ccf46638a12dbbf11db6d737c712e3a6baf8e770cdd3a0ea1c890e8feedcd573"
+        }
+      },
+      "tag": "v0.1.0",
+      "source_commit": "757a8ab041f3546d48e975f114104545ecf64fe0"
+    }
+  ]
 }
