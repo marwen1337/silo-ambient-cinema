@@ -3,7 +3,7 @@
     {
       "manifest": {
         "plugin_id": "marwen1337.ambient-cinema",
-        "version": "0.1.5",
+        "version": "0.2.0",
         "silo_api_version": "v1",
         "supported_platforms": [
           {
@@ -39,8 +39,8 @@
           {
             "key": "appearance",
             "title": "Appearance",
-            "description": "How the glow beside the picture looks. Changes apply when a player page is next loaded.",
-            "json_schema": "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"edges\":{\"type\":\"string\",\"enum\":[\"sides\",\"all\"]},\"brightness\":{\"type\":\"number\",\"minimum\":10,\"maximum\":100},\"saturation\":{\"type\":\"number\",\"minimum\":50,\"maximum\":250},\"blur\":{\"type\":\"number\",\"minimum\":0,\"maximum\":120},\"updates_per_second\":{\"type\":\"number\",\"minimum\":1,\"maximum\":30},\"detect_bars\":{\"type\":\"boolean\"},\"fullscreen_only\":{\"type\":\"boolean\"}},\"additionalProperties\":false}",
+            "description": "How the colour around the picture looks. Changes apply when a player page is next loaded.",
+            "json_schema": "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"edges\":{\"type\":\"string\",\"enum\":[\"sides\",\"all\"]},\"brightness\":{\"type\":\"number\",\"minimum\":10,\"maximum\":150},\"saturation\":{\"type\":\"number\",\"minimum\":50,\"maximum\":250},\"update_interval\":{\"type\":\"number\",\"minimum\":0.5,\"maximum\":60},\"fade_seconds\":{\"type\":\"number\",\"minimum\":0,\"maximum\":30},\"detect_bars\":{\"type\":\"boolean\"},\"fullscreen_only\":{\"type\":\"boolean\"},\"blur\":{\"type\":\"number\"},\"updates_per_second\":{\"type\":\"number\"}},\"additionalProperties\":false}",
             "admin_form": {
               "fields": [
                 {
@@ -53,7 +53,7 @@
                 {
                   "key": "edges",
                   "label": "Where to glow",
-                  "description": "Which empty bars around the picture are lit.",
+                  "description": "Which empty bars around the picture get colour.",
                   "control": 6,
                   "default_value": "sides",
                   "options": [
@@ -72,22 +72,22 @@
                 {
                   "key": "brightness",
                   "label": "Brightness (%)",
-                  "description": "How bright the glow is compared with the picture. 100 is as bright as the picture.",
+                  "description": "Brightness of the colour compared with the picture's average. 100 matches it.",
                   "control": 4,
-                  "default_value": 85,
+                  "default_value": 90,
                   "validation": {
                     "has_min": true,
                     "min": 10,
                     "has_max": true,
-                    "max": 100
+                    "max": 150
                   }
                 },
                 {
                   "key": "saturation",
                   "label": "Saturation (%)",
-                  "description": "100 keeps the picture's colours; higher values make the glow more vivid.",
+                  "description": "100 keeps the picture's average colour; higher values make it more vivid, which helps because averages tend towards grey.",
                   "control": 4,
-                  "default_value": 115,
+                  "default_value": 130,
                   "validation": {
                     "has_min": true,
                     "min": 50,
@@ -96,26 +96,26 @@
                   }
                 },
                 {
-                  "key": "blur",
-                  "label": "Blur (px)",
-                  "description": "How soft the glow is.",
+                  "key": "update_interval",
+                  "label": "Update every (seconds)",
+                  "description": "How often the picture's colour is measured again.",
                   "control": 4,
-                  "default_value": 40,
+                  "default_value": 3,
                   "validation": {
                     "has_min": true,
+                    "min": 0.5,
                     "has_max": true,
-                    "max": 120
+                    "max": 60
                   }
                 },
                 {
-                  "key": "updates_per_second",
-                  "label": "Updates per second",
-                  "description": "How often the soft glow further out follows the picture. The edge right next to the picture follows every frame.",
+                  "key": "fade_seconds",
+                  "label": "Fade (seconds)",
+                  "description": "How long the change to a new colour takes.",
                   "control": 4,
-                  "default_value": 15,
+                  "default_value": 2,
                   "validation": {
                     "has_min": true,
-                    "min": 1,
                     "has_max": true,
                     "max": 30
                   }
@@ -123,7 +123,7 @@
                 {
                   "key": "detect_bars",
                   "label": "Detect black bars inside the video",
-                  "description": "Also lights bars that are part of the video itself, such as a 4:3 show stored as a 16:9 file.",
+                  "description": "Also colours bars that are part of the video itself, such as a 4:3 show stored as a 16:9 file, and leaves them out of the measured colour.",
                   "control": 5,
                   "default_value": true
                 },
@@ -171,8 +171,8 @@
         "category": "Playback",
         "presentation": {
           "display_name": "Ambient Cinema",
-          "summary": "Fills the black bars beside the picture with a soft glow in the film's own colours, like YouTube's ambient mode.",
-          "description_markdown": "Ambient Cinema lights the empty bars beside (and optionally above and below) the picture in Silo's web player with a blurred, mirrored copy of the picture's edges, so a 4:3 show or a 16:9 film on an ultrawide screen no longer sits in a black void.\n\nSilo has no way for a plugin to add scripts to its web app, so the plugin brings its own entry point: a **Cinema** page in the sidebar that opens Silo with the effect switched on. A reverse proxy can instead add the script to every page (see the README).\n\nThe effect runs entirely in the browser; the plugin only serves the script and your settings. It works in the web app only, not in the native apps.",
+          "summary": "Fills the black bars beside the picture with the film's colours, like YouTube's ambient mode.",
+          "description_markdown": "Ambient Cinema lights the empty bars beside (and optionally above and below) the picture in Silo's web player. Every few seconds it measures the picture's average colour and fades a soft gradient from the middle of the screen to it, so a 4:3 show or a 16:9 film on an ultrawide screen no longer sits in a black void.\n\nSilo has no way for a plugin to add scripts to its web app, so the plugin brings its own entry point: a **Cinema** page in the sidebar that opens Silo with the effect switched on. A reverse proxy can instead add the script to every page (see the README).\n\nThe effect runs entirely in the browser; the plugin only serves the script and your settings. It works in the web app only, not in the native apps.",
           "setup_markdown": "1. Install the plugin and enable it.\n2. Optionally adjust the look under **Appearance**.\n3. Open **Cinema** in the sidebar (or bookmark that page) and play something. Press **A** in the player to switch the glow on or off.\n4. For the effect on Silo's normal address instead, add the script with your reverse proxy as described in the README.",
           "homepage_url": "https://github.com/marwen1337/silo-ambient-cinema",
           "source_url": "https://github.com/marwen1337/silo-ambient-cinema",
@@ -184,31 +184,31 @@
         }
       },
       "repo_url": "https://github.com/marwen1337/silo-ambient-cinema",
-      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/checksums.txt",
+      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.2.0/checksums.txt",
       "binaries": {
         "darwin/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-darwin-arm64",
-          "checksum": "5331045713e71e80fb07c536de6b6e69bb0eb5eed9529e48e91c05e1e62bc483"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.2.0/plugin-darwin-arm64",
+          "checksum": "85873b11deac2dd52082fa4a000b06f4651e35776d445350f2e89fa901252a98"
         },
         "freebsd/amd64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-freebsd-amd64",
-          "checksum": "93d372e1d7873797f7c15cb3a1516c3484b977de0d63e3741e6d372ae1df8a18"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.2.0/plugin-freebsd-amd64",
+          "checksum": "7c1369e32668d9ca425ed576fe6cbc322bb920c61590236099e3159236f7a7a8"
         },
         "freebsd/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-freebsd-arm64",
-          "checksum": "81be520cf7d9bd16a89619a1d5209e866d842cb408443ec6a10a0fc4698c0ca3"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.2.0/plugin-freebsd-arm64",
+          "checksum": "c25be08e7f23374fe27541ba10aa0993c6dcd67fc4628168f24a440ac0e2ac69"
         },
         "linux/amd64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-linux-amd64",
-          "checksum": "9dfbe7e2d9d624e497bfa3a5782c79ebe744ed11fa8e9a3c44b28170f59203d8"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.2.0/plugin-linux-amd64",
+          "checksum": "d32777871f6016132d35232cea86666e8984350f68dba9572ff9803c578b14dc"
         },
         "linux/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.5/plugin-linux-arm64",
-          "checksum": "e10e21b0503a49b1c676e6d5887bb7846ae2302a9a35aecdafeae13446455da5"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.2.0/plugin-linux-arm64",
+          "checksum": "2f00e46297672cc8af02bd72bacfa404409ad460674a71df483976146a52be81"
         }
       },
-      "tag": "v0.1.5",
-      "source_commit": "745823660fa44d209f695956b6dfda94d215f4c9"
+      "tag": "v0.2.0",
+      "source_commit": "0d9380c108cb7202ca7c065f0616bc98c974db27"
     }
   ]
 }
