@@ -109,21 +109,24 @@
     return null;
   }
 
-  // The element showing the picture: the <video>, or the canvas of Silo's
-  // browser decode engine, which sits in the box just before the <video>.
+  // The element showing the picture. While Silo's browser decode engine
+  // plays, its canvas (in the box just before the <video>) shows the picture
+  // and the <video> stays a transparent surface, even though it reports
+  // frames; this mirrors Silo's own getAmbientSource. Otherwise the <video>.
   function sourceOf(container, video) {
-    if (video.readyState >= 2 && video.videoWidth > 0 && video.style.visibility !== "hidden") {
-      return { el: video, width: video.videoWidth, height: video.videoHeight };
-    }
     var surface = video.previousElementSibling;
     while (surface && surface.hasAttribute(ATTR)) surface = surface.previousElementSibling;
-    if (!surface || surface.tagName !== "DIV" || surface.style.display === "none") return null;
-    var canvases = surface.querySelectorAll("canvas");
-    for (var i = 0; i < canvases.length; i++) {
-      var c = canvases[i];
-      if (c.style.display !== "none" && c.width > 0 && c.height > 0) {
-        return { el: c, width: c.width, height: c.height };
+    if (surface && surface.tagName === "DIV" && surface.style.display !== "none") {
+      var canvases = surface.querySelectorAll("canvas");
+      for (var i = 0; i < canvases.length; i++) {
+        var c = canvases[i];
+        if (c.style.display !== "none" && c.width > 0 && c.height > 0) {
+          return { el: c, width: c.width, height: c.height };
+        }
       }
+    }
+    if (video.readyState >= 2 && video.videoWidth > 0 && video.style.visibility !== "hidden") {
+      return { el: video, width: video.videoWidth, height: video.videoHeight };
     }
     return null;
   }
@@ -436,6 +439,12 @@
       state.overlay.style.opacity = "0";
       schedule(IDLE_POLL_MS);
       return;
+    }
+    if (source.el !== state.sourceEl) {
+      // The picture moved between the <video> and the engine's canvas: bars
+      // measured on one say nothing about the other.
+      resetDetection();
+      state.sourceEl = source.el;
     }
     render(container, source);
     var rate = Math.max(1, Math.min(30, Number(config.updatesPerSecond) || DEFAULTS.updatesPerSecond));
