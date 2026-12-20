@@ -12,27 +12,27 @@ const configKey = "appearance"
 
 // Config is what the browser script receives. Field names are the script's.
 type Config struct {
-	Enabled          bool    `json:"enabled"`
-	Edges            string  `json:"edges"`
-	Brightness       float64 `json:"brightness"`
-	Saturation       float64 `json:"saturation"`
-	Blur             float64 `json:"blur"`
-	UpdatesPerSecond float64 `json:"updatesPerSecond"`
-	DetectBars       bool    `json:"detectBars"`
-	FullscreenOnly   bool    `json:"fullscreenOnly"`
+	Enabled        bool    `json:"enabled"`
+	Edges          string  `json:"edges"`
+	Brightness     float64 `json:"brightness"`
+	Saturation     float64 `json:"saturation"`
+	UpdateInterval float64 `json:"updateInterval"`
+	FadeSeconds    float64 `json:"fadeSeconds"`
+	DetectBars     bool    `json:"detectBars"`
+	FullscreenOnly bool    `json:"fullscreenOnly"`
 }
 
 // DefaultConfig matches the default_value of every field in manifest.json.
 func DefaultConfig() Config {
 	return Config{
-		Enabled:          true,
-		Edges:            "sides",
-		Brightness:       85,
-		Saturation:       115,
-		Blur:             40,
-		UpdatesPerSecond: 15,
-		DetectBars:       true,
-		FullscreenOnly:   false,
+		Enabled:        true,
+		Edges:          "sides",
+		Brightness:     90,
+		Saturation:     130,
+		UpdateInterval: 3,
+		FadeSeconds:    2,
+		DetectBars:     true,
+		FullscreenOnly: false,
 	}
 }
 
@@ -87,10 +87,12 @@ func ParseConfig(entries []*pluginv1.ConfigEntry) (Config, error) {
 	readBool("enabled", &cfg.Enabled)
 	readBool("detect_bars", &cfg.DetectBars)
 	readBool("fullscreen_only", &cfg.FullscreenOnly)
-	readNumber("brightness", 10, 100, &cfg.Brightness)
+	readNumber("brightness", 10, 150, &cfg.Brightness)
 	readNumber("saturation", 50, 250, &cfg.Saturation)
-	readNumber("blur", 0, 120, &cfg.Blur)
-	readNumber("updates_per_second", 1, 30, &cfg.UpdatesPerSecond)
+	readNumber("update_interval", 0.5, 60, &cfg.UpdateInterval)
+	readNumber("fade_seconds", 0, 30, &cfg.FadeSeconds)
+	// "blur" and "updates_per_second" belonged to versions before 0.2.0;
+	// saved values for them are accepted and ignored.
 	if err != nil {
 		return DefaultConfig(), err
 	}

@@ -105,12 +105,15 @@ func TestDefaultsMatchManifest(t *testing.T) {
 
 func TestParseConfig(t *testing.T) {
 	value, err := structpb.NewStruct(map[string]any{
-		"enabled":            false,
-		"edges":              "all",
-		"brightness":         500.0,
-		"blur":               -3.0,
+		"enabled":         false,
+		"edges":           "all",
+		"brightness":      500.0,
+		"update_interval": 0.1,
+		"fade_seconds":    4.5,
+		"fullscreen_only": true,
+		// Settings of earlier versions are accepted and ignored.
+		"blur":               12.0,
 		"updates_per_second": 24.0,
-		"fullscreen_only":    true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -122,9 +125,9 @@ func TestParseConfig(t *testing.T) {
 	want := DefaultConfig()
 	want.Enabled = false
 	want.Edges = "all"
-	want.Brightness = 100
-	want.Blur = 0
-	want.UpdatesPerSecond = 24
+	want.Brightness = 150
+	want.UpdateInterval = 0.5
+	want.FadeSeconds = 4.5
 	want.FullscreenOnly = true
 	if got != want {
 		t.Fatalf("got %+v, want %+v", got, want)
@@ -189,7 +192,7 @@ func TestFilesAndContentTypes(t *testing.T) {
 
 func TestScriptCarriesConfig(t *testing.T) {
 	r := newTestRoutes()
-	value, _ := structpb.NewStruct(map[string]any{"edges": "all", "blur": 12.0})
+	value, _ := structpb.NewStruct(map[string]any{"edges": "all", "fade_seconds": 7.0})
 	if err := r.Configure(context.Background(), []*pluginv1.ConfigEntry{{Key: configKey, Value: value}}); err != nil {
 		t.Fatal(err)
 	}
@@ -209,7 +212,7 @@ func TestScriptCarriesConfig(t *testing.T) {
 	if err := json.Unmarshal(line, &got); err != nil {
 		t.Fatalf("served config %q: %v", line, err)
 	}
-	if got.Edges != "all" || got.Blur != 12 || !got.Enabled {
+	if got.Edges != "all" || got.FadeSeconds != 7 || !got.Enabled {
 		t.Fatalf("served config = %+v", got)
 	}
 }
@@ -240,7 +243,7 @@ func TestConditionalRequests(t *testing.T) {
 	}
 
 	// New settings change the script, so its tag must change too.
-	value, _ := structpb.NewStruct(map[string]any{"brightness": 90.0})
+	value, _ := structpb.NewStruct(map[string]any{"brightness": 120.0})
 	_ = r.Configure(context.Background(), []*pluginv1.ConfigEntry{{Key: configKey, Value: value}})
 	if next := get(t, r, "/ambient.js", nil).GetHeaders()["ETag"]; next == etag {
 		t.Error("ETag did not change with the settings")

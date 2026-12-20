@@ -1,11 +1,12 @@
 # Ambient Cinema für Silo
 
-„Kinolicht“ wie bei YouTube für den Web-Player des [Silo Media Servers](https://siloserver.org): Die schwarzen Balken neben dem Bild werden mit den Farben des Films gefüllt. Direkt an der Kante läuft das Bild nahtlos und bei jedem Frame weiter, nach außen geht es in eine weichgezeichnete Fortsetzung über, die den ganzen Rand füllt.
+„Kinolicht“ wie bei YouTube für den Web-Player des [Silo Media Servers](https://siloserver.org): Die schwarzen Balken neben dem Bild bekommen die Farbe des Films. Alle paar Sekunden misst das Skript die Durchschnittsfarbe des Bildes und blendet einen weichen Verlauf darauf über. Der Verlauf geht von der Bildschirmmitte aus und endet erst außerhalb des Bildschirms, sodass jede Stelle des Rands Farbe hat.
 
-![4:3-Inhalt auf einem 16:9-Bildschirm: Die Seiten leuchten in den Randfarben des Bildes](docs/preview-4-3.png)
+![4:3-Inhalt auf einem 16:9-Bildschirm: Die Seiten leuchten in der Durchschnittsfarbe des Bildes](docs/preview-4-3.png)
 
 - Leuchtet links und rechts (z. B. 4:3-Serien auf 16:9 oder 16:9 auf Ultrawide), auf Wunsch auch oben und unten.
 - Erkennt auch Balken, die im Video selbst stecken, etwa eine 4:3-Serie, die als 16:9-Datei gespeichert ist.
+- Sparsam: Pro Messung wird nur ein winziges Vorschaubild gelesen, den Farbwechsel übernimmt eine CSS-Überblendung.
 - Taste **A** im Player schaltet das Kinolicht ein oder aus. Die Wahl merkt sich der Browser.
 - Alles läuft im Browser. Das Plugin liefert nur das Skript und die Einstellungen aus. Es werden keine Bilddaten verschickt.
 
@@ -52,11 +53,11 @@ Unter **Administration → Plugins → Ambient Cinema** findest du den Bereich *
 |---|---|---|
 | Glow on by default | an | Ob das Kinolicht anfangs an ist. Jeder Nutzer kann es mit **A** umschalten. |
 | Where to glow | Left and right | `Left and right` oder `All sides`, also auch oben und unten bei Breitbildfilmen. |
-| Brightness (%) | 85 | Helligkeit des Scheins im Vergleich zum Bild. 100 ist so hell wie das Bild. |
-| Saturation (%) | 115 | Farbsättigung. 100 lässt die Farben, wie sie sind. |
-| Blur (px) | 40 | Wie weich der Schein ist. |
-| Updates per second | 15 | Wie oft der weiche Schein weiter außen dem Bild folgt. Die Kante direkt am Bild folgt immer jedem Frame. |
-| Detect black bars inside the video | an | Leuchtet auch Balken aus, die Teil der Videodatei sind. |
+| Brightness (%) | 90 | Helligkeit der Farbe im Vergleich zum Durchschnitt des Bildes. 100 entspricht ihm. |
+| Saturation (%) | 130 | Farbsättigung. 100 lässt die Durchschnittsfarbe, wie sie ist. Etwas mehr hilft, weil Durchschnitte zu Grau neigen. |
+| Update every (seconds) | 3 | Wie oft die Farbe neu gemessen wird. |
+| Fade (seconds) | 2 | Wie lange die Überblendung zur neuen Farbe dauert. |
+| Detect black bars inside the video | an | Färbt auch Balken ein, die Teil der Videodatei sind, und lässt sie bei der Farbmessung weg. |
 | Only in fullscreen | aus | Nur leuchten, wenn der Browser im Vollbild ist. |
 
 ## Benutzung
@@ -227,7 +228,7 @@ silo.example.com {
 ## Fehlersuche
 
 - **Kein Eintrag „Cinema“ in der Seitenleiste:** Prüfe, ob das Plugin unter **Administration → Plugins → Installiert** aktiviert ist, und lade die Seite neu.
-- **Kein Schein:** Das Kinolicht leuchtet nur, wenn neben dem Bild wirklich Platz ist. Ein 16:9-Film auf einem 16:9-Bildschirm füllt alles aus. Bei Breitbildfilmen (21:9) liegen die Balken oben und unten, die leuchten nur mit **Where to glow → All sides**. Prüfe auch, ob du das Kinolicht mit **A** ausgeschaltet hast.
+- **Keine Farbe am Rand:** Das Kinolicht leuchtet nur, wenn neben dem Bild wirklich Platz ist. Ein 16:9-Film auf einem 16:9-Bildschirm füllt alles aus. Bei Breitbildfilmen (21:9) liegen die Balken oben und unten, die leuchten nur mit **Where to glow → All sides**. Prüfe auch, ob du das Kinolicht mit **A** ausgeschaltet hast.
 - **Diagnose:** Öffne die Entwicklertools des Browsers (`F12`) und wechsle zur Konsole. Auf der Cinema-Seite tippst du `ambientDebug()`, auf Silos normaler Adresse (mit Reverse Proxy) `__siloAmbientCinema.diagnose()`. Unter `status` steht, warum nichts gezeichnet wird, darunter, welchen Player und welche Bildquelle das Skript gefunden hat. Die Zeile `[Ambient Cinema] … loaded` in der Konsole zeigt, dass das Skript geladen wurde.
 - **Das Plugin startet nicht:** Unter **Administration → Plugins → Ambient Cinema** zeigt Silo den Status und Fehler an.
 
@@ -242,13 +243,13 @@ make manifest   # Manifest so ausgeben, wie Silo es liest
 
 | Pfad | Inhalt |
 |---|---|
-| `web/ambient.js` | Das Kinolicht im Browser. Erkennt den Player, misst die Balken und zeichnet den Schein. |
+| `web/ambient.js` | Das Kinolicht im Browser. Erkennt den Player und die Balken, misst die Farbe und legt den Verlauf um das Bild. |
 | `web/cinema.html`, `web/cinema.js` | Die Cinema-Seite mit Silo im Frame. |
 | `routes.go`, `config.go` | Die HTTP-Routen des Plugins und die Einstellungen. |
 | `manifest.json` | Plugin-Manifest mit Routen, Einstellungsformular und Beschreibung. |
 | `cmd/repository-json` | Erzeugt `repository.json` für ein Release. |
 
-Das Skript hängt an Silos Player-Markup: Es sucht einen `.player-container.hud` mit einem direkten `<video>`-Kind. Ändert Silo diese Struktur, bleibt der Schein einfach aus. Am Player selbst geht dabei nichts kaputt.
+Das Skript hängt an Silos Player-Markup: Es sucht einen `.player-container.hud` mit einem direkten `<video>`-Kind. Ändert Silo diese Struktur, bleibt der Rand einfach schwarz. Am Player selbst geht dabei nichts kaputt.
 
 ### Release
 
