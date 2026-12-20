@@ -3,7 +3,7 @@
     {
       "manifest": {
         "plugin_id": "marwen1337.ambient-cinema",
-        "version": "0.1.3",
+        "version": "0.1.4",
         "silo_api_version": "v1",
         "supported_platforms": [
           {
@@ -184,31 +184,31 @@
         }
       },
       "repo_url": "https://github.com/marwen1337/silo-ambient-cinema",
-      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.3/checksums.txt",
+      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/checksums.txt",
       "binaries": {
         "darwin/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.3/plugin-darwin-arm64",
-          "checksum": "56e49aa3f10bcebaaa16c9189f4e85697ac13fc97f0dd473bb53e7e1959bade7"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-darwin-arm64",
+          "checksum": "63c1d796b8b2cdeaa4e7b25dbde9aab0670be527308a6103ea7c4e0ea1b17e4c"
         },
         "freebsd/amd64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.3/plugin-freebsd-amd64",
-          "checksum": "63d4f67403b914e50b8cc0de7ed5c3d42d2d3ba79b0c4033bcd28877acb9d979"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-freebsd-amd64",
+          "checksum": "b444f0239112a11edc061f3cf3d05193f07f14fb31e48ee5c08a916ef8301c60"
         },
         "freebsd/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.3/plugin-freebsd-arm64",
-          "checksum": "533e4a659d72497a15647ed0614dbb1d7fcb0e85a4e861dda8f8a4d63e419066"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-freebsd-arm64",
+          "checksum": "f6da7db96ca1078f514fb73b513de858186d5d1bb3489e6af66e1b7691734906"
         },
         "linux/amd64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.3/plugin-linux-amd64",
-          "checksum": "9980308a6fd66fc17f81f981f9fec8f0365ac3265a9ab89ca8825230254f5c6a"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-linux-amd64",
+          "checksum": "2858c9f0689e69f69f116962c9af86850433fcfe8e14fd79c88f884146e36331"
         },
         "linux/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.3/plugin-linux-arm64",
-          "checksum": "edd00b1baabeb763d80dfad9f36fd5d65ca47c9acccb859508f9a8f32e1774d5"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.1.4/plugin-linux-arm64",
+          "checksum": "1316ae8a4e7eedae9ba268e47a4b9cc774c3896e9ed971e3ee5dd9a08e338458"
         }
       },
-      "tag": "v0.1.3",
-      "source_commit": "9b383251c50d3c562c56590b37701edeebebe05d"
+      "tag": "v0.1.4",
+      "source_commit": "09864a2ff71f63c9b747ac632483a7263aa60d68"
     }
   ]
 }
