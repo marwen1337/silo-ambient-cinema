@@ -37,12 +37,17 @@
   // Share of the picture the glow copies from the edge it touches.
   var GLOW_SHARE = 0.25;
   // Share of the picture the edge layer copies: a few pixel columns.
-  var EDGE_SHARE = 0.004;
+  var EDGE_SHARE = 0.0015;
   // Rows (for side bars) or columns (for top/bottom bars) the edge layer
   // keeps. Enough for detail, few enough to stay cheap at every frame.
-  var EDGE_RESOLUTION = 144;
-  // Soft vertical smoothing of the edge layer, in CSS px.
-  var EDGE_BLUR = 3;
+  var EDGE_RESOLUTION = 270;
+  // Vertical softening of the edge layer, in CSS px. The layer is uniform
+  // across the bar, so this only blurs along the picture's edge and keeps
+  // details there from turning into sharp streaks.
+  var EDGE_BLUR = 8;
+  // How far the edge layer reaches into the bar before the glow has taken
+  // over completely, in CSS px.
+  var EDGE_REACH = 90;
   // A bar narrower than this (CSS px) is not worth lighting.
   var MIN_BAR = 4;
   // Weight of the newest frame in the glow; the rest is the previous glow,
@@ -345,7 +350,7 @@
     glowBox.style.cssText = "position:absolute;inset:0;overflow:hidden";
     mask(
       glowBox,
-      "linear-gradient(" + TOWARD_OUTSIDE[edge] + ", rgba(0,0,0,.35) 0%, #000 25%, rgba(0,0,0,.6) 60%, transparent 100%)",
+      "linear-gradient(" + TOWARD_OUTSIDE[edge] + ", rgba(0,0,0,.85) 0px, #000 " + EDGE_REACH + "px, rgba(0,0,0,.55) 55%, transparent 100%)",
     );
     var glow = layerCanvas(edge, "glow");
     glowBox.appendChild(glow);
@@ -355,7 +360,7 @@
     edgeBox.style.cssText = "position:absolute;inset:0;overflow:hidden";
     mask(
       edgeBox,
-      "linear-gradient(" + TOWARD_OUTSIDE[edge] + ", #000 0%, rgba(0,0,0,.85) 12%, rgba(0,0,0,.35) 45%, transparent 75%)",
+      "linear-gradient(" + TOWARD_OUTSIDE[edge] + ", #000 0px, #000 " + Math.round(EDGE_REACH / 6) + "px, rgba(0,0,0,.5) " + Math.round(EDGE_REACH / 2) + "px, transparent " + EDGE_REACH + "px)",
     );
     var edgeCanvas = layerCanvas(edge, "edge");
     edgeCanvas.style.filter = "blur(" + EDGE_BLUR + "px)";
