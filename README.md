@@ -130,7 +130,67 @@ http:
             methods: [GET]
 ```
 
-Mit Docker-Labels sieht das genauso aus, nur als `traefik.http.routers.silo-html.*` und `traefik.http.middlewares.silo-ambient-*.*`.
+### Traefik mit Docker-Compose-Labels
+
+Dasselbe wie oben, nur über Labels. Die Plugin-Deklaration gehört zur statischen Konfiguration und steht deshalb bei Traefik selbst. Hast du eine `traefik.yml`, trag dort den `experimental`-Block von oben ein. Sonst hängst du an den Traefik-Container diese zwei Startparameter an:
+
+```yaml
+services:
+  traefik:
+    image: traefik:v3
+    command:
+      # … deine bisherigen Parameter …
+      - --experimental.plugins.rewrite-body.modulename=github.com/kelnei/rewrite-body
+      - --experimental.plugins.rewrite-body.version=v1.3.2
+```
+
+Traefik lädt das Plugin beim Start von GitHub herunter, braucht dafür also einmal Internetzugang. Nach dem Ändern startest du Traefik neu: `docker compose up -d traefik`.
+
+Am Silo-Container stehen dann zwei Router: dein bisheriger für alles und ein zusätzlicher mit höherer Priorität nur für Seitenaufrufe. Weil es zwei Router sind, braucht Traefik einen benannten Service, damit beide denselben Container ansprechen. Ersetze `silo.example.com`, `websecure`, `letsencrypt` und die ID `7` durch deine Werte:
+
+```yaml
+services:
+  silo:
+    image: ghcr.io/silo-server/silo-server:latest
+    # … deine bisherige Konfiguration …
+    labels:
+      - traefik.enable=true
+
+      # Gemeinsamer Service: Silo lauscht im Container auf 8080.
+      - traefik.http.services.silo.loadbalancer.server.port=8080
+
+      # Bisheriger Router für alles
+      - traefik.http.routers.silo.rule=Host(`silo.example.com`)
+      - traefik.http.routers.silo.entrypoints=websecure
+      - traefik.http.routers.silo.tls.certresolver=letsencrypt
+      - traefik.http.routers.silo.service=silo
+
+      # Zusätzlicher Router nur für Seitenaufrufe des Browsers
+      - traefik.http.routers.silo-html.rule=Host(`silo.example.com`) && HeaderRegexp(`Accept`, `text/html`) && !PathPrefix(`/api/`)
+      - traefik.http.routers.silo-html.priority=1000
+      - traefik.http.routers.silo-html.entrypoints=websecure
+      - traefik.http.routers.silo-html.tls.certresolver=letsencrypt
+      - traefik.http.routers.silo-html.service=silo
+      - traefik.http.routers.silo-html.middlewares=silo-ambient-inject,silo-ambient-gzip
+
+      # Silo die HTML-Seite gzip- statt Brotli-komprimiert schicken lassen
+      - traefik.http.middlewares.silo-ambient-gzip.headers.customrequestheaders.Accept-Encoding=gzip
+
+      # Das Skript vor </head> einfügen
+      - traefik.http.middlewares.silo-ambient-inject.plugin.rewrite-body.lastModified=false
+      - traefik.http.middlewares.silo-ambient-inject.plugin.rewrite-body.rewrites[0].regex=</head>
+      - 'traefik.http.middlewares.silo-ambient-inject.plugin.rewrite-body.rewrites[0].replacement=<script src="/api/v2/plugin-content/plugins/7/ambient.js" defer></script></head>'
+      - traefik.http.middlewares.silo-ambient-inject.plugin.rewrite-body.monitoring.types[0]=text/html
+      - traefik.http.middlewares.silo-ambient-inject.plugin.rewrite-body.monitoring.methods[0]=GET
+```
+
+Hinweise:
+
+- **Anführungszeichen:** Die Zeile mit `replacement=` muss in einfachen Anführungszeichen stehen, weil der Wert doppelte Anführungszeichen enthält.
+- **Zertifikate:** Nutzt dein bestehender Router `tls=true` mit einem Wildcard-Zertifikat statt `certresolver`, übernimm das genauso für `silo-html`.
+- **Netzwerk:** Hängen Silo und Traefik in mehreren Docker-Netzen, brauchst du wie bisher `traefik.docker.network=<dein-netz>`.
+- **Labels übernehmen:** Neue Labels greifen erst, wenn der Silo-Container neu erstellt wird: `docker compose up -d silo`.
+- **Wenn es nicht klappt**, zeigt das Traefik-Dashboard, ob der Router `silo-html` und beide Middlewares ohne Fehler geladen sind. Ein Tippfehler im Plugin-Namen oder ein nicht geladenes Plugin erscheint dort als Fehler an der Middleware.
 
 ### Caddy
 
