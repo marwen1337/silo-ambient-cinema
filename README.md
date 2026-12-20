@@ -1,0 +1,198 @@
+# Ambient Cinema für Silo
+
+„Kinolicht“ wie bei YouTube für den Web-Player des [Silo Media Servers](https://siloserver.org): Die schwarzen Balken neben dem Bild werden mit einem weichen Schein in den Farben des Films gefüllt.
+
+![4:3-Inhalt auf einem 16:9-Bildschirm: Die Seiten leuchten in den Randfarben des Bildes](docs/preview-4-3.png)
+
+- Leuchtet links und rechts (z. B. 4:3-Serien auf 16:9 oder 16:9 auf Ultrawide), auf Wunsch auch oben und unten.
+- Erkennt auch Balken, die im Video selbst stecken, etwa eine 4:3-Serie, die als 16:9-Datei gespeichert ist.
+- Taste **A** im Player schaltet das Kinolicht ein oder aus. Die Wahl merkt sich der Browser.
+- Alles läuft im Browser. Das Plugin liefert nur das Skript und die Einstellungen aus. Es werden keine Bilddaten verschickt.
+
+![Breitbild-Film mit Kinolicht oben und unten (Einstellung „All sides“)](docs/preview-21-9-all.png)
+
+## Wie es funktioniert
+
+Silo bietet Plugins keine Möglichkeit, eigenes JavaScript in die Weboberfläche zu laden. Silo-Plugins laufen auf dem Server, und Silo zeichnet nur Oberflächen für Plugin-Typen, die es kennt, z. B. den Anmeldebutton eines Login-Plugins. Das Plugin geht deshalb einen von zwei Wegen:
+
+1. **Cinema-Seite (ohne weitere Einrichtung):** Das Plugin hängt den Eintrag **Cinema** in die Seitenleiste. Die Seite liegt auf Silos eigener Adresse, zeigt die komplette Silo-Oberfläche bildschirmfüllend in einem Frame und lädt dort das Kinolicht-Skript. Weil Seite und Silo vom selben Ursprung kommen, erlaubt Silos Content-Security-Policy das Skript.
+2. **Reverse Proxy (nahtlos, optional):** Traefik oder Caddy fügt das Skript in jede Silo-Seite ein. Dann gibt es das Kinolicht auch unter Silos normaler Adresse. Siehe [unten](#optional-kinolicht-auf-silos-normaler-adresse).
+
+Das Kinolicht gibt es nur in der Weboberfläche. Die nativen Apps (iOS, tvOS, Android) kann ein Plugin nicht verändern.
+
+## Installation
+
+Voraussetzung ist ein Silo-Server mit Plugin-Unterstützung (Plugin-API `v1`). Unterstützte Plattformen sind Linux (amd64, arm64), FreeBSD (amd64, arm64) und macOS (arm64).
+
+### Variante A: Über das Plugin-Repository (empfohlen)
+
+So bekommst du auch Updates automatisch angeboten.
+
+1. Öffne in Silo **Administration → Plugins → Repository → Repository hinzufügen**.
+2. Trage ein:
+   - **Repository-URL:** `https://raw.githubusercontent.com/marwen1337/silo-ambient-cinema/main/repository.json`
+   - **Name des Repositorys:** `Ambient Cinema`
+   - **Authentifizierung:** Keine (öffentlich)
+3. Optional: Mit **Verbindung testen** prüfst du, ob Silo die Datei lesen kann.
+4. Wechsle zum Tab **Katalog**. Unter **Andere Quellen** findest du **Ambient Cinema**. Klicke auf **Installieren**.
+
+### Variante B: Datei hochladen
+
+1. Lade von der [neuesten Release-Seite](https://github.com/marwen1337/silo-ambient-cinema/releases/latest) die Datei für deinen Server herunter. Für Docker auf einem normalen PC oder NAS ist das meist `plugin-linux-amd64`, auf ARM-Geräten (Raspberry Pi, manche NAS) `plugin-linux-arm64`.
+2. Vergleiche optional die SHA-256-Prüfsumme mit `checksums.txt` aus demselben Release.
+3. Öffne **Administration → Plugins → Aus Datei installieren**, wähle die Datei und klicke auf **Hochladen**.
+
+Per Upload installierte Plugins aktualisiert Silo nicht selbst. Für Updates lädst du die neue Datei genauso hoch.
+
+## Einrichtung
+
+Unter **Administration → Plugins → Ambient Cinema** findest du den Bereich **Appearance**. Die Einstellungen gelten für alle Nutzer. Sie greifen, sobald eine Player-Seite neu geladen wird.
+
+| Einstellung | Standard | Bedeutung |
+|---|---|---|
+| Glow on by default | an | Ob das Kinolicht anfangs an ist. Jeder Nutzer kann es mit **A** umschalten. |
+| Where to glow | Left and right | `Left and right` oder `All sides`, also auch oben und unten bei Breitbildfilmen. |
+| Brightness (%) | 55 | Helligkeit des Scheins im Vergleich zum Bild. |
+| Saturation (%) | 130 | Farbsättigung. 100 lässt die Farben, wie sie sind. |
+| Blur (px) | 40 | Wie weich der Schein ist. |
+| Updates per second | 10 | Wie oft der Schein dem Bild folgt. Weniger spart Strom, Übergänge bleiben trotzdem weich. |
+| Detect black bars inside the video | an | Leuchtet auch Balken aus, die Teil der Videodatei sind. |
+| Only in fullscreen | aus | Nur leuchten, wenn der Browser im Vollbild ist. |
+
+## Benutzung
+
+1. Klicke in der Seitenleiste unter den Apps auf **Cinema**. Silo öffnet sich wie gewohnt, nur mit Kinolicht.
+2. Spiele etwas ab. In der Adresszeile steht jetzt etwas wie `https://silo.example.com/api/v2/plugin-content/plugins/7/cinema#/…`.
+3. **Lege dir ein Lesezeichen auf diese Seite an.** Sie funktioniert auch später direkt, ohne Umweg über die Seitenleiste. Die aktuelle Silo-Seite steht hinter dem `#`, deshalb landest du nach dem Neuladen wieder am selben Ort.
+4. Mit **A** schaltest du das Kinolicht im Player ein oder aus.
+
+Gut zu wissen:
+
+- **Anmeldung:** Anbieter für Single Sign-on (z. B. Pocket ID oder Authelia) lassen sich meist nicht in einem Frame anzeigen. Wenn du nicht angemeldet bist, wechselt die Cinema-Seite deshalb zur normalen Silo-Anmeldung. Danach öffnest du **Cinema** wieder über die Seitenleiste oder dein Lesezeichen.
+- **Vollbild** funktioniert wie gewohnt über den Player-Button oder die Taste **F**.
+- **Klickst du innerhalb der Cinema-Seite noch einmal auf „Cinema“**, bleibt es bei einer Ebene. Es entsteht kein Frame im Frame.
+
+## Optional: Kinolicht auf Silos normaler Adresse
+
+Wenn Silo hinter Traefik oder Caddy läuft, kann der Proxy das Skript in jede Silo-Seite einfügen. Dann brauchst du die Cinema-Seite nicht. Das Skript erkennt doppeltes Laden und läuft nur einmal.
+
+**Installations-ID herausfinden:** Öffne einmal **Cinema** in der Seitenleiste. Die Zahl in der Adresse nach `/plugins/` ist die ID, im Beispiel oben die `7`. Das Skript liegt dann unter:
+
+```
+/api/v2/plugin-content/plugins/7/ambient.js
+```
+
+Die ID bleibt gleich, solange du das Plugin nicht deinstallierst und neu installierst.
+
+**Wichtig:** Silo liefert die HTML-Seite bevorzugt mit Brotli komprimiert aus. Die gängigen Rewrite-Plugins können nur unkomprimierte oder gzip-Antworten verändern. Deshalb fragen die Beispiele bei Silo für die HTML-Seite nur gzip bzw. gar keine Kompression an.
+
+### Traefik
+
+Statische Konfiguration (Plugin [kelnei/rewrite-body](https://github.com/kelnei/rewrite-body), eine gepflegte Fork von packruler/rewrite-body):
+
+```yaml
+experimental:
+  plugins:
+    rewrite-body:
+      moduleName: github.com/kelnei/rewrite-body
+      version: v1.3.2
+```
+
+Dynamische Konfiguration (Dateiprovider, Traefik v3). Der zusätzliche Router greift nur bei Seitenaufrufen des Browsers, nicht bei API-Aufrufen, Bildern oder Videos. `entryPoints` und `tls` übernimmst du von deinem bestehenden Silo-Router:
+
+```yaml
+http:
+  routers:
+    silo-html:
+      rule: Host(`silo.example.com`) && HeaderRegexp(`Accept`, `text/html`) && !PathPrefix(`/api/`)
+      priority: 1000
+      entryPoints: [websecure]
+      tls: {}
+      service: silo            # derselbe Service wie dein bestehender Silo-Router
+      middlewares:
+        - silo-ambient-inject
+        - silo-ambient-gzip
+
+  middlewares:
+    silo-ambient-gzip:
+      headers:
+        customRequestHeaders:
+          Accept-Encoding: gzip
+    silo-ambient-inject:
+      plugin:
+        rewrite-body:
+          lastModified: false
+          rewrites:
+            - regex: "</head>"
+              replacement: '<script src="/api/v2/plugin-content/plugins/7/ambient.js" defer></script></head>'
+          monitoring:
+            types: [text/html]
+            methods: [GET]
+```
+
+Mit Docker-Labels sieht das genauso aus, nur als `traefik.http.routers.silo-html.*` und `traefik.http.middlewares.silo-ambient-*.*`.
+
+### Caddy
+
+Caddy braucht dafür das Modul [replace-response](https://github.com/caddyserver/replace-response). Das baust du z. B. mit `xcaddy build --with github.com/caddyserver/replace-response` ein.
+
+```caddyfile
+{
+	order replace after encode
+}
+
+silo.example.com {
+	encode zstd gzip
+
+	@page {
+		header Accept *text/html*
+		not path /api/*
+	}
+	replace @page {
+		"</head>" "<script src=\"/api/v2/plugin-content/plugins/7/ambient.js\" defer></script></head>"
+	}
+
+	reverse_proxy silo:8090 {
+		# Unkomprimiert von Silo holen, damit replace den Text sieht.
+		# encode komprimiert die Antwort danach wieder für den Browser.
+		header_up -Accept-Encoding
+	}
+}
+```
+
+### Prüfen
+
+Öffne Silo unter seiner normalen Adresse und schau im Seitenquelltext (`Strg+U`) nach dem `<script src=".../ambient.js">` vor `</head>`. In der Browser-Konsole liefert `window.__siloAmbientCinema` die geladene Version und die Einstellungen.
+
+## Fehlersuche
+
+- **Kein Eintrag „Cinema“ in der Seitenleiste:** Prüfe, ob das Plugin unter **Administration → Plugins → Installiert** aktiviert ist, und lade die Seite neu.
+- **Kein Schein:** Das Kinolicht leuchtet nur, wenn neben dem Bild wirklich Platz ist. Ein 16:9-Film auf einem 16:9-Bildschirm füllt alles aus. Bei Breitbildfilmen (21:9) liegen die Balken oben und unten, die leuchten nur mit **Where to glow → All sides**. Prüfe auch, ob du das Kinolicht mit **A** ausgeschaltet hast.
+- **Das Plugin startet nicht:** Unter **Administration → Plugins → Ambient Cinema** zeigt Silo den Status und Fehler an.
+
+## Entwicklung
+
+```sh
+make test       # Go-Tests und Syntaxprüfung der Browser-Skripte
+make build      # ./plugin für die aktuelle Plattform
+make build-all  # alle Release-Binaries plus checksums.txt in dist/
+make manifest   # Manifest so ausgeben, wie Silo es liest
+```
+
+| Pfad | Inhalt |
+|---|---|
+| `web/ambient.js` | Das Kinolicht im Browser. Erkennt den Player, misst die Balken und zeichnet den Schein. |
+| `web/cinema.html`, `web/cinema.js` | Die Cinema-Seite mit Silo im Frame. |
+| `routes.go`, `config.go` | Die HTTP-Routen des Plugins und die Einstellungen. |
+| `manifest.json` | Plugin-Manifest mit Routen, Einstellungsformular und Beschreibung. |
+| `cmd/repository-json` | Erzeugt `repository.json` für ein Release. |
+
+Das Skript hängt an Silos Player-Markup: Es sucht einen `.player-container.hud` mit einem direkten `<video>`-Kind. Ändert Silo diese Struktur, bleibt der Schein einfach aus. Am Player selbst geht dabei nichts kaputt.
+
+### Release
+
+1. Erhöhe `version` in `manifest.json` und committe das auf `main`.
+2. Tagge genau diesen Commit mit `v<version>` (z. B. `git tag v0.1.1 && git push origin v0.1.1`).
+3. Der Workflow **Release** baut die Binaries über Silos gemeinsamen Release-Workflow. Er signiert sie mit einer Sigstore-Attestation und veröffentlicht das GitHub-Release. Danach aktualisiert er `repository.json` auf `main`. Silo bietet das Update dann von selbst an.
+
+Prereleases (`v0.2.0-rc.1`) werden gebaut, landen aber nicht in `repository.json`.

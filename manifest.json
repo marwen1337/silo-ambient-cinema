@@ -1,0 +1,185 @@
+{
+  "plugin_id": "marwen1337.ambient-cinema",
+  "version": "0.0.0",
+  "checksum": "__CHECKSUM__",
+  "silo_api_version": "v1",
+  "category": "Playback",
+  "presentation": {
+    "display_name": "Ambient Cinema",
+    "summary": "Fills the black bars beside the picture with a soft glow in the film's own colours, like YouTube's ambient mode.",
+    "description_markdown": "Ambient Cinema lights the empty bars beside (and optionally above and below) the picture in Silo's web player with a blurred, mirrored copy of the picture's edges, so a 4:3 show or a 16:9 film on an ultrawide screen no longer sits in a black void.\n\nSilo has no way for a plugin to add scripts to its web app, so the plugin brings its own entry point: a **Cinema** page in the sidebar that opens Silo with the effect switched on. A reverse proxy can instead add the script to every page (see the README).\n\nThe effect runs entirely in the browser; the plugin only serves the script and your settings. It works in the web app only, not in the native apps.",
+    "setup_markdown": "1. Install the plugin and enable it.\n2. Optionally adjust the look under **Appearance**.\n3. Open **Cinema** in the sidebar (or bookmark that page) and play something. Press **A** in the player to switch the glow on or off.\n4. For the effect on Silo's normal address instead, add the script with your reverse proxy as described in the README.",
+    "homepage_url": "https://github.com/marwen1337/silo-ambient-cinema",
+    "source_url": "https://github.com/marwen1337/silo-ambient-cinema",
+    "support_url": "https://github.com/marwen1337/silo-ambient-cinema/issues",
+    "changelog_url": "https://github.com/marwen1337/silo-ambient-cinema/releases",
+    "publisher_name": "marwen1337",
+    "publisher_url": "https://github.com/marwen1337",
+    "license_spdx": "NOASSERTION"
+  },
+  "supported_platforms": [
+    {
+      "os": "darwin",
+      "arch": "arm64"
+    },
+    {
+      "os": "freebsd",
+      "arch": "amd64"
+    },
+    {
+      "os": "freebsd",
+      "arch": "arm64"
+    },
+    {
+      "os": "linux",
+      "arch": "amd64"
+    },
+    {
+      "os": "linux",
+      "arch": "arm64"
+    }
+  ],
+  "capabilities": [
+    {
+      "type": "http_routes.v1",
+      "id": "web",
+      "display_name": "Ambient lighting script",
+      "description": "Serves the ambient lighting script, the Cinema page and its settings."
+    }
+  ],
+  "http_routes": [
+    {
+      "id": "entry",
+      "method": "GET",
+      "path": "/",
+      "access": "authenticated",
+      "navigable": true,
+      "navigation_label": "Cinema",
+      "navigation_kind": "user"
+    },
+    {
+      "id": "cinema-page",
+      "method": "GET",
+      "path": "/cinema",
+      "access": "public"
+    },
+    {
+      "id": "cinema-script",
+      "method": "GET",
+      "path": "/cinema.js",
+      "access": "public"
+    },
+    {
+      "id": "ambient-script",
+      "method": "GET",
+      "path": "/ambient.js",
+      "access": "public"
+    }
+  ],
+  "global_config_schema": [
+    {
+      "key": "appearance",
+      "title": "Appearance",
+      "description": "How the glow beside the picture looks. Changes apply when a player page is next loaded.",
+      "json_schema": "{\"type\":\"object\",\"properties\":{\"enabled\":{\"type\":\"boolean\"},\"edges\":{\"type\":\"string\",\"enum\":[\"sides\",\"all\"]},\"brightness\":{\"type\":\"number\",\"minimum\":10,\"maximum\":100},\"saturation\":{\"type\":\"number\",\"minimum\":50,\"maximum\":250},\"blur\":{\"type\":\"number\",\"minimum\":0,\"maximum\":120},\"updates_per_second\":{\"type\":\"number\",\"minimum\":1,\"maximum\":30},\"detect_bars\":{\"type\":\"boolean\"},\"fullscreen_only\":{\"type\":\"boolean\"}},\"additionalProperties\":false}",
+      "required": false,
+      "admin_form": {
+        "submit_label": "Save appearance",
+        "fields": [
+          {
+            "key": "enabled",
+            "label": "Glow on by default",
+            "description": "Viewers can still switch it on or off in the player with the A key; that choice is kept in their browser.",
+            "control": "ADMIN_FORM_CONTROL_SWITCH",
+            "default_value": true
+          },
+          {
+            "key": "edges",
+            "label": "Where to glow",
+            "description": "Which empty bars around the picture are lit.",
+            "control": "ADMIN_FORM_CONTROL_SELECT",
+            "default_value": "sides",
+            "options": [
+              {
+                "value": "sides",
+                "label": "Left and right",
+                "description": "Bars beside a picture that is narrower than the screen."
+              },
+              {
+                "value": "all",
+                "label": "All sides",
+                "description": "Also the bars above and below a wide film."
+              }
+            ]
+          },
+          {
+            "key": "brightness",
+            "label": "Brightness (%)",
+            "description": "How bright the glow is compared with the picture.",
+            "control": "ADMIN_FORM_CONTROL_NUMBER",
+            "default_value": 55,
+            "validation": {
+              "has_min": true,
+              "min": 10,
+              "has_max": true,
+              "max": 100
+            }
+          },
+          {
+            "key": "saturation",
+            "label": "Saturation (%)",
+            "description": "100 keeps the picture's colours; higher values make the glow more vivid.",
+            "control": "ADMIN_FORM_CONTROL_NUMBER",
+            "default_value": 130,
+            "validation": {
+              "has_min": true,
+              "min": 50,
+              "has_max": true,
+              "max": 250
+            }
+          },
+          {
+            "key": "blur",
+            "label": "Blur (px)",
+            "description": "How soft the glow is.",
+            "control": "ADMIN_FORM_CONTROL_NUMBER",
+            "default_value": 40,
+            "validation": {
+              "has_min": true,
+              "min": 0,
+              "has_max": true,
+              "max": 120
+            }
+          },
+          {
+            "key": "updates_per_second",
+            "label": "Updates per second",
+            "description": "How often the glow follows the picture. Lower values save power; changes still fade smoothly.",
+            "control": "ADMIN_FORM_CONTROL_NUMBER",
+            "default_value": 10,
+            "validation": {
+              "has_min": true,
+              "min": 1,
+              "has_max": true,
+              "max": 30
+            }
+          },
+          {
+            "key": "detect_bars",
+            "label": "Detect black bars inside the video",
+            "description": "Also lights bars that are part of the video itself, such as a 4:3 show stored as a 16:9 file.",
+            "control": "ADMIN_FORM_CONTROL_SWITCH",
+            "default_value": true
+          },
+          {
+            "key": "fullscreen_only",
+            "label": "Only in fullscreen",
+            "description": "Glow only while the browser is in fullscreen, not in the player window.",
+            "control": "ADMIN_FORM_CONTROL_SWITCH",
+            "default_value": false
+          }
+        ]
+      }
+    }
+  ]
+}
