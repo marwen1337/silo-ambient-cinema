@@ -2,9 +2,17 @@
  * Ambient Cinema for Silo
  * https://github.com/marwen1337/silo-ambient-cinema
  *
- * Lights the empty bars around the picture in Silo's web player with a
- * blurred, mirrored copy of the picture's edges. The plugin serves this file
- * with the administrator's settings in place of the placeholder below.
+ * Lights the empty bars around the picture in Silo's web player. Each bar has
+ * two layers:
+ *
+ *   - an edge layer: the outermost pixel columns (or rows) of the picture,
+ *     drawn on every frame and stretched across the bar, so the picture
+ *     continues seamlessly past its edge;
+ *   - a glow layer: a blurred copy of a wider strip of the picture, which
+ *     takes over further out and fades to black.
+ *
+ * The plugin serves this file with the administrator's settings in place of
+ * the placeholder below.
  */
 (function () {
   "use strict";
@@ -17,7 +25,7 @@
     brightness: 55,
     saturation: 130,
     blur: 40,
-    updatesPerSecond: 10,
+    updatesPerSecond: 15,
     detectBars: true,
     fullscreenOnly: false,
   };
@@ -26,15 +34,23 @@
 
   var STORAGE_KEY = "silo-ambient-cinema:enabled";
   var ATTR = "data-silo-ambient";
-  // Share of the picture each band copies from the edge it touches.
-  var EDGE_SHARE = 0.25;
+  // Share of the picture the glow copies from the edge it touches.
+  var GLOW_SHARE = 0.25;
+  // Share of the picture the edge layer copies: a few pixel columns.
+  var EDGE_SHARE = 0.004;
+  // Rows (for side bars) or columns (for top/bottom bars) the edge layer
+  // keeps. Enough for detail, few enough to stay cheap at every frame.
+  var EDGE_RESOLUTION = 144;
+  // Soft vertical smoothing of the edge layer, in CSS px.
+  var EDGE_BLUR = 3;
   // A bar narrower than this (CSS px) is not worth lighting.
-  var MIN_BAR = 6;
+  var MIN_BAR = 4;
   // Weight of the newest frame in the glow; the rest is the previous glow,
-  // which smooths cuts and flicker at low update rates.
-  var NEW_FRAME_WEIGHT = 0.4;
-  var IDLE_POLL_MS = 700;
-  var DETECT_EVERY_MS = 1500;
+  // which takes the edge off cuts without trailing far behind.
+  var GLOW_NEW_FRAME_WEIGHT = 0.6;
+  var IDLE_POLL_MS = 600;
+  var PAUSED_FRAME_MS = 250;
+  var DETECT_EVERY_MS = 1000;
 
   var german = /^de\b/i.test(navigator.language || "");
   var TEXT = german
@@ -48,12 +64,16 @@
     container: null,
     overlay: null,
     bands: {},
-    timer: 0,
-    // Detected picture bounds inside the source frame, as fractions.
+    sourceEl: null,
+    // Bars inside the frame itself (a 4:3 show stored as 16:9), as fractions
+    // of the frame. Found by detectContent.
     content: { x0: 0, y0: 0, x1: 1, y1: 1 },
     candidate: null,
     lastDetect: 0,
+    lastGlow: 0,
     analysis: null,
+    raf: 0,
+    timer: 0,
     toastTimer: 0,
   };
 
@@ -113,7 +133,7 @@
   // plays, its canvas (in the box just before the <video>) shows the picture
   // and the <video> stays a transparent surface, even though it reports
   // frames; this mirrors Silo's own getAmbientSource. Otherwise the <video>.
-  function sourceOf(container, video) {
+  function sourceOf(video) {
     var surface = video.previousElementSibling;
     while (surface && surface.hasAttribute(ATTR)) surface = surface.previousElementSibling;
     if (surface && surface.tagName === "DIV" && surface.style.display !== "none") {
@@ -131,41 +151,63 @@
     return null;
   }
 
-  // Where the source's pixels land on screen, relative to the container.
-  function frameRect(source, container) {
+  // Fits a w×h picture into a box the way object-fit does.
+  function fit(w, h, boxW, boxH, mode) {
+    if (!(w > 0 && h > 0 && boxW > 0 && boxH > 0) || mode === "fill") {
+      return { x: 0, y: 0, w: boxW, h: boxH };
+    }
+    var scale = mode === "cover" ? Math.max(boxW / w, boxH / h) : Math.min(boxW / w, boxH / h);
+    var fw = w * scale;
+    var fh = h * scale;
+    return { x: (boxW - fw) / 2, y: (boxH - fh) / 2, w: fw, h: fh };
+  }
+
+  // Where the picture is: on screen (CSS px, relative to the container) and
+  // in the source's own pixels. Both before removing bars inside the frame.
+  function frameOf(source, video, container) {
     var box = container.getBoundingClientRect();
     var r = source.el.getBoundingClientRect();
-    var x = r.left - box.left;
-    var y = r.top - box.top;
-    if (source.el.tagName !== "VIDEO") {
-      return { x: x, y: y, w: r.width, h: r.height };
+    var fitMode = window.getComputedStyle(video).objectFit;
+    var screen;
+    var src;
+    if (source.el === video) {
+      var f = fit(source.width, source.height, r.width, r.height, fitMode);
+      screen = { x: r.left - box.left + f.x, y: r.top - box.top + f.y, w: f.w, h: f.h };
+      src = { x: 0, y: 0, w: source.width, h: source.height };
+      state.geometry = "video " + fitMode;
+    } else if (video.videoWidth > 0 && video.videoHeight > 0) {
+      // The engine's canvas fills the player and letterboxes the picture
+      // itself, the way the <video> would: the <video> still knows the
+      // picture's size, so the picture's place follows exactly, at once.
+      var cssFit = fit(video.videoWidth, video.videoHeight, r.width, r.height, fitMode);
+      var sx = source.width / r.width;
+      var sy = source.height / r.height;
+      screen = { x: r.left - box.left + cssFit.x, y: r.top - box.top + cssFit.y, w: cssFit.w, h: cssFit.h };
+      src = { x: cssFit.x * sx, y: cssFit.y * sy, w: cssFit.w * sx, h: cssFit.h * sy };
+      state.geometry = "engine canvas, fitted to " + video.videoWidth + "x" + video.videoHeight;
+    } else {
+      // No size known: the whole canvas, and detection finds the bars.
+      screen = { x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height };
+      src = { x: 0, y: 0, w: source.width, h: source.height };
+      state.geometry = "engine canvas, size unknown";
     }
-    var fit = window.getComputedStyle(source.el).objectFit;
-    var sx = r.width / source.width;
-    var sy = r.height / source.height;
-    var scale = fit === "cover" ? Math.max(sx, sy) : fit === "fill" ? 0 : Math.min(sx, sy);
-    if (!scale) return { x: x, y: y, w: r.width, h: r.height };
-    var w = source.width * scale;
-    var h = source.height * scale;
-    return { x: x + (r.width - w) / 2, y: y + (r.height - h) / 2, w: w, h: h };
+    return { box: box, screen: screen, src: src };
   }
 
   // ----------------------------------------------------- black bar detection
 
-  // Finds bars that are part of the frame itself (a 4:3 show in a 16:9 file,
-  // or the decode engine's canvas, which letterboxes the picture itself).
-  // Only symmetric bars seen twice in a row are accepted, so a dark scene does
-  // not make the glow jump.
-  function detectContent(source) {
+  // Finds bars that are part of the frame itself, such as a 4:3 show stored
+  // as a 16:9 file (or a canvas whose picture size is unknown). Only
+  // symmetric bars seen twice in a row count, so a dark scene does not make
+  // the glow jump.
+  function detectContent(source, src) {
     var now = performance.now();
     if (now - state.lastDetect < DETECT_EVERY_MS) return;
     state.lastDetect = now;
 
-    var w = 96;
-    var h = Math.max(24, Math.min(96, Math.round((w * source.height) / source.width)));
-    if (!state.analysis) {
-      state.analysis = document.createElement("canvas");
-    }
+    var w = Math.max(32, Math.min(320, Math.round(src.w)));
+    var h = Math.max(18, Math.min(180, Math.round((w * src.h) / src.w)));
+    if (!state.analysis) state.analysis = document.createElement("canvas");
     var canvas = state.analysis;
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
@@ -175,7 +217,7 @@
     if (!ctx) return;
     var data;
     try {
-      ctx.drawImage(source.el, 0, 0, w, h);
+      ctx.drawImage(source.el, src.x, src.y, src.w, src.h, 0, 0, w, h);
       data = ctx.getImageData(0, 0, w, h).data;
     } catch (e) {
       // A cross-origin stream cannot be read back; keep the geometry only.
@@ -184,16 +226,20 @@
     }
 
     var DARK = 28;
-    function luma(i) {
-      return 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+    // A line is dark when at most 1 % of its pixels are brighter than DARK,
+    // so a logo or a subtitle in the bar does not count as picture.
+    function bright(i) {
+      return 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2] > DARK;
     }
     function columnDark(x) {
-      for (var y = 0; y < h; y++) if (luma((y * w + x) * 4) > DARK) return false;
-      return true;
+      var count = 0;
+      for (var y = 0; y < h; y++) if (bright((y * w + x) * 4)) count++;
+      return count <= h * 0.01;
     }
     function rowDark(y) {
-      for (var x = 0; x < w; x++) if (luma((y * w + x) * 4) > DARK) return false;
-      return true;
+      var count = 0;
+      for (var x = 0; x < w; x++) if (bright((y * w + x) * 4)) count++;
+      return count <= w * 0.01;
     }
 
     var left = 0;
@@ -211,22 +257,21 @@
     var bottom = h - 1;
     while (bottom > top && rowDark(bottom)) bottom--;
 
-    var found = { x0: left / w, x1: (right + 1) / w, y0: top / h, y1: (bottom + 1) / h };
+    // The first and last lines of picture are usually blended with the
+    // bar; start inside them, so the bar's glow covers the blend instead of
+    // leaving a dark seam.
+    var found = {
+      x0: left > 0 ? (left + 1) / w : 0,
+      x1: right < w - 1 ? right / w : 1,
+      y0: top > 0 ? (top + 1) / h : 0,
+      y1: bottom < h - 1 ? bottom / h : 1,
+    };
     // Symmetric within 3 % and leaving at least 40 % of the frame.
-    if (Math.abs(found.x0 - (1 - found.x1)) > 0.03 || found.x1 - found.x0 < 0.4) {
+    if (Math.abs(found.x0 - (1 - found.x1)) > 0.03 || found.x1 - found.x0 < 0.4 || found.x0 < 0.015) {
       found.x0 = 0;
       found.x1 = 1;
     }
-    if (Math.abs(found.y0 - (1 - found.y1)) > 0.03 || found.y1 - found.y0 < 0.4) {
-      found.y0 = 0;
-      found.y1 = 1;
-    }
-    // Ignore slivers: a pixel column of encoder noise is not a bar.
-    if (found.x0 < 0.02) {
-      found.x0 = 0;
-      found.x1 = 1;
-    }
-    if (found.y0 < 0.02) {
+    if (Math.abs(found.y0 - (1 - found.y1)) > 0.03 || found.y1 - found.y0 < 0.4 || found.y0 < 0.015) {
       found.y0 = 0;
       found.y1 = 1;
     }
@@ -234,15 +279,19 @@
     var c = state.candidate;
     var same =
       c &&
-      Math.abs(c.x0 - found.x0) < 0.02 &&
-      Math.abs(c.x1 - found.x1) < 0.02 &&
-      Math.abs(c.y0 - found.y0) < 0.02 &&
-      Math.abs(c.y1 - found.y1) < 0.02;
+      Math.abs(c.x0 - found.x0) < 0.01 &&
+      Math.abs(c.x1 - found.x1) < 0.01 &&
+      Math.abs(c.y0 - found.y0) < 0.01 &&
+      Math.abs(c.y1 - found.y1) < 0.01;
     state.candidate = found;
     if (same) state.content = found;
-    state.detect = "content " + [found.x0, found.x1, found.y0, found.y1].map(function (v) {
-      return v.toFixed(3);
-    }).join(" ");
+    state.detect =
+      "content " +
+      [found.x0, found.x1, found.y0, found.y1]
+        .map(function (v) {
+          return v.toFixed(3);
+        })
+        .join(" ");
   }
 
   function resetDetection() {
@@ -251,9 +300,87 @@
     state.lastDetect = 0;
   }
 
-  // ---------------------------------------------------------------- drawing
+  // ---------------------------------------------------------------- layers
 
-  var BAND_SIZE = { side: [8, 24], top: [32, 6] };
+  var EDGES = ["left", "right", "top", "bottom"];
+  var TOWARD_OUTSIDE = { left: "to left", right: "to right", top: "to top", bottom: "to bottom" };
+
+  function mask(el, gradient) {
+    el.style.webkitMaskImage = gradient;
+    el.style.maskImage = gradient;
+  }
+
+  function layerCanvas(edge, kind) {
+    var canvas = document.createElement("canvas");
+    var sideways = edge === "left" || edge === "right";
+    if (kind === "edge") {
+      canvas.width = sideways ? 1 : EDGE_RESOLUTION;
+      canvas.height = sideways ? EDGE_RESOLUTION : 1;
+    } else {
+      canvas.width = sideways ? 8 : 32;
+      canvas.height = sideways ? 24 : 6;
+    }
+    // Reach past the band on every side, so the blur's transparent fringe
+    // lies outside the band's clip and never shows as a dark seam.
+    var reach = kind === "edge" ? EDGE_BLUR * 3 : 0;
+    canvas.style.cssText =
+      "position:absolute;display:block;left:-" + reach + "px;top:-" + reach + "px;" +
+      "width:calc(100% + " + 2 * reach + "px);height:calc(100% + " + 2 * reach + "px)";
+    if (kind === "glow") {
+      // Mirrored so the glow's inner side repeats the picture's edge, and
+      // scaled up so the strong blur does not fade at the band's borders.
+      canvas.style.transform = sideways ? "scale(-1.3,1.3)" : "scale(1.3,-1.3)";
+    }
+    return canvas;
+  }
+
+  function createBand(edge) {
+    var band = document.createElement("div");
+    band.setAttribute(ATTR, edge);
+    band.style.cssText = "position:absolute;overflow:hidden;display:none";
+
+    // Glow: further out, soft and darker. Faint at the picture, where the
+    // edge layer is, strongest a little way out, fading to black outside.
+    var glowBox = document.createElement("div");
+    glowBox.style.cssText = "position:absolute;inset:0;overflow:hidden";
+    mask(
+      glowBox,
+      "linear-gradient(" + TOWARD_OUTSIDE[edge] + ", rgba(0,0,0,.35) 0%, #000 25%, rgba(0,0,0,.6) 60%, transparent 100%)",
+    );
+    var glow = layerCanvas(edge, "glow");
+    glowBox.appendChild(glow);
+
+    // Edge: the picture's own outermost pixels, full strength at the seam.
+    var edgeBox = document.createElement("div");
+    edgeBox.style.cssText = "position:absolute;inset:0;overflow:hidden";
+    mask(
+      edgeBox,
+      "linear-gradient(" + TOWARD_OUTSIDE[edge] + ", #000 0%, rgba(0,0,0,.85) 12%, rgba(0,0,0,.35) 45%, transparent 75%)",
+    );
+    var edgeCanvas = layerCanvas(edge, "edge");
+    edgeCanvas.style.filter = "blur(" + EDGE_BLUR + "px)";
+    edgeBox.appendChild(edgeCanvas);
+
+    band.appendChild(glowBox);
+    band.appendChild(edgeBox);
+    return {
+      el: band,
+      glow: glow,
+      glowCtx: glow.getContext("2d"),
+      glowPrimed: false,
+      edge: edgeCanvas,
+      edgeCtx: edgeCanvas.getContext("2d"),
+      shown: false,
+    };
+  }
+
+  function applyGlowFilter() {
+    var filter =
+      "blur(" + config.blur + "px) saturate(" + config.saturation / 100 + ") brightness(" + config.brightness / 100 + ")";
+    EDGES.forEach(function (edge) {
+      if (state.bands[edge]) state.bands[edge].glow.style.filter = filter;
+    });
+  }
 
   function ensureOverlay(container, video) {
     if (state.overlay && state.overlay.parentElement === container) {
@@ -267,44 +394,15 @@
     overlay.setAttribute(ATTR, "overlay");
     overlay.setAttribute("aria-hidden", "true");
     overlay.style.cssText =
-      "position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .6s ease";
-    ["left", "right", "top", "bottom"].forEach(function (edge) {
-      var band = document.createElement("div");
-      band.setAttribute(ATTR, edge);
-      var gradient = {
-        left: "to left",
-        right: "to right",
-        top: "to top",
-        bottom: "to bottom",
-      }[edge];
-      var mask =
-        "linear-gradient(" + gradient + ", #000 0%, rgba(0,0,0,.8) 35%, rgba(0,0,0,.35) 70%, transparent 100%)";
-      band.style.cssText =
-        "position:absolute;overflow:hidden;display:none;-webkit-mask-image:" + mask + ";mask-image:" + mask;
-      var canvas = document.createElement("canvas");
-      var size = edge === "left" || edge === "right" ? BAND_SIZE.side : BAND_SIZE.top;
-      canvas.width = size[0];
-      canvas.height = size[1];
-      // Mirrored so the band's inner edge repeats the picture's edge, and
-      // scaled up so the blur does not fade out at the band's borders.
-      var mirror = edge === "left" || edge === "right" ? "scale(-1.25,1.25)" : "scale(1.25,-1.25)";
-      canvas.style.cssText = "display:block;width:100%;height:100%;transform:" + mirror;
-      band.appendChild(canvas);
-      overlay.appendChild(band);
-      state.bands[edge] = { el: band, canvas: canvas, ctx: canvas.getContext("2d"), primed: false };
+      "position:absolute;inset:0;pointer-events:none;overflow:hidden;opacity:0;transition:opacity .5s ease";
+    EDGES.forEach(function (edge) {
+      state.bands[edge] = createBand(edge);
+      overlay.appendChild(state.bands[edge].el);
     });
-    applyFilter(overlay);
+    applyGlowFilter();
     container.insertBefore(overlay, video.nextSibling);
     state.overlay = overlay;
     state.container = container;
-  }
-
-  function applyFilter() {
-    var filter =
-      "blur(" + config.blur + "px) saturate(" + config.saturation / 100 + ") brightness(" + config.brightness / 100 + ")";
-    Object.keys(state.bands).forEach(function (edge) {
-      state.bands[edge].canvas.style.filter = filter;
-    });
   }
 
   function removeOverlay() {
@@ -316,79 +414,122 @@
     state.bands = {};
   }
 
-  function place(band, x, y, w, h) {
+  // ---------------------------------------------------------------- drawing
+
+  // Positions a band in whole device pixels so its inner side meets the
+  // picture without a hairline gap. Returns false when it is too small.
+  function place(band, x0, y0, x1, y1) {
     var s = band.el.style;
-    if (w < MIN_BAR || h < MIN_BAR) {
-      s.display = "none";
-      band.primed = false;
+    if (x1 - x0 < MIN_BAR || y1 - y0 < MIN_BAR) {
+      if (band.shown) s.display = "none";
+      band.shown = false;
+      band.glowPrimed = false;
       return false;
     }
-    s.display = "block";
-    s.left = x + "px";
-    s.top = y + "px";
-    s.width = w + "px";
-    s.height = h + "px";
+    var dpr = window.devicePixelRatio || 1;
+    function snap(v) {
+      return Math.round(v * dpr) / dpr;
+    }
+    x0 = snap(x0);
+    y0 = snap(y0);
+    x1 = snap(x1);
+    y1 = snap(y1);
+    if (!band.shown) s.display = "block";
+    band.shown = true;
+    s.left = x0 + "px";
+    s.top = y0 + "px";
+    s.width = x1 - x0 + "px";
+    s.height = y1 - y0 + "px";
     return true;
   }
 
-  function paint(band, source, sx, sy, sw, sh) {
-    if (sw < 1 || sh < 1 || !band.ctx) return;
-    var ctx = band.ctx;
-    ctx.globalAlpha = band.primed ? NEW_FRAME_WEIGHT : 1;
+  function draw(ctx, canvas, source, sx, sy, sw, sh, alpha) {
+    if (!ctx || sw <= 0 || sh <= 0) return false;
+    ctx.globalAlpha = alpha;
     try {
-      ctx.drawImage(source.el, sx, sy, sw, sh, 0, 0, band.canvas.width, band.canvas.height);
-      band.primed = true;
+      ctx.drawImage(source.el, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      return true;
     } catch (e) {
-      /* no decoded frame yet; the next tick retries */
+      return false; // no decoded frame yet; the next frame retries
     }
   }
 
-  function render(container, source) {
-    if (config.detectBars) detectContent(source);
-    var box = container.getBoundingClientRect();
-    var frame = frameRect(source, container);
+  function clampRate(rate) {
+    return Math.max(1, Math.min(30, Number(rate) || DEFAULTS.updatesPerSecond));
+  }
+
+  function render(container, video, source, now) {
+    var frame = frameOf(source, video, container);
+    if (config.detectBars) detectContent(source, frame.src);
     var c = state.content;
-    // The picture on screen, after removing bars inside the frame.
-    var px0 = frame.x + c.x0 * frame.w;
-    var px1 = frame.x + c.x1 * frame.w;
-    var py0 = frame.y + c.y0 * frame.h;
-    var py1 = frame.y + c.y1 * frame.h;
-    // The same picture in source pixels.
-    var sx0 = c.x0 * source.width;
-    var sx1 = c.x1 * source.width;
-    var sy0 = c.y0 * source.height;
-    var sy1 = c.y1 * source.height;
-    var stripW = (sx1 - sx0) * EDGE_SHARE;
-    var stripH = (sy1 - sy0) * EDGE_SHARE;
-    // Bands reach 1 px over the picture's edge so no seam shows between them.
-    var overlap = 1;
+    var box = frame.box;
+    var scr = frame.screen;
+    var src = frame.src;
+    // The picture on screen and in source pixels, without bars in the frame.
+    var px0 = scr.x + c.x0 * scr.w;
+    var px1 = scr.x + c.x1 * scr.w;
+    var py0 = scr.y + c.y0 * scr.h;
+    var py1 = scr.y + c.y1 * scr.h;
+    var sx0 = src.x + c.x0 * src.w;
+    var sx1 = src.x + c.x1 * src.w;
+    var sy0 = src.y + c.y0 * src.h;
+    var sy1 = src.y + c.y1 * src.h;
+    var sw = sx1 - sx0;
+    var sh = sy1 - sy0;
+    // On the engine's canvas the picture's outermost pixel is blended with
+    // the black around it; sample from just inside.
+    var inset = source.el === video ? 0 : 1;
+    var edgeW = Math.max(1, sw * EDGE_SHARE);
+    var edgeH = Math.max(1, sh * EDGE_SHARE);
+    // Bands reach one device pixel under the picture's edge, so rounding
+    // can never open a gap between them.
+    var overlap = 1 / (window.devicePixelRatio || 1);
+    var glowW = sw * GLOW_SHARE;
+    var glowH = sh * GLOW_SHARE;
+
+    var glowDue = now - state.lastGlow >= 1000 / clampRate(config.updatesPerSecond);
+    if (glowDue) state.lastGlow = now;
     var b = state.bands;
+    var all = config.edges === "all";
     var lit = false;
 
-    if (place(b.left, 0, 0, Math.max(0, px0) + overlap, box.height)) {
-      paint(b.left, source, sx0, sy0, stripW, sy1 - sy0);
+    function paint(band, edgeRect, glowRect) {
+      draw(band.edgeCtx, band.edge, source, edgeRect[0], edgeRect[1], edgeRect[2], edgeRect[3], 1);
+      if (glowDue || !band.glowPrimed) {
+        var weight = band.glowPrimed ? GLOW_NEW_FRAME_WEIGHT : 1;
+        if (draw(band.glowCtx, band.glow, source, glowRect[0], glowRect[1], glowRect[2], glowRect[3], weight)) {
+          band.glowPrimed = true;
+        }
+      }
       lit = true;
     }
-    if (place(b.right, px1 - overlap, 0, Math.max(0, box.width - px1) + overlap, box.height)) {
-      paint(b.right, source, sx1 - stripW, sy0, stripW, sy1 - sy0);
-      lit = true;
+
+    // Side bars span the full height; top and bottom bars sit between them.
+    if (px0 >= MIN_BAR && place(b.left, 0, 0, px0 + overlap, box.height)) {
+      paint(b.left, [sx0 + inset, sy0, edgeW, sh], [sx0, sy0, glowW, sh]);
+    } else {
+      place(b.left, 0, 0, 0, 0);
     }
-    var all = config.edges === "all";
-    var innerX = Math.max(0, px0);
-    var innerW = Math.min(box.width, px1) - innerX;
-    if (all && place(b.top, innerX, 0, innerW, Math.max(0, py0) + overlap)) {
-      paint(b.top, source, sx0, sy0, sx1 - sx0, stripH);
-      lit = true;
-    } else if (!all) {
+    if (box.width - px1 >= MIN_BAR && place(b.right, px1 - overlap, 0, box.width, box.height)) {
+      paint(b.right, [sx1 - edgeW - inset, sy0, edgeW, sh], [sx1 - glowW, sy0, glowW, sh]);
+    } else {
+      place(b.right, 0, 0, 0, 0);
+    }
+    var innerX0 = Math.max(0, px0);
+    var innerX1 = Math.min(box.width, px1);
+    if (all && py0 >= MIN_BAR && place(b.top, innerX0, 0, innerX1, py0 + overlap)) {
+      paint(b.top, [sx0, sy0 + inset, sw, edgeH], [sx0, sy0, sw, glowH]);
+    } else {
       place(b.top, 0, 0, 0, 0);
     }
-    if (all && place(b.bottom, innerX, py1 - overlap, innerW, Math.max(0, box.height - py1) + overlap)) {
-      paint(b.bottom, source, sx0, sy1 - stripH, sx1 - sx0, stripH);
-      lit = true;
-    } else if (!all) {
+    if (all && box.height - py1 >= MIN_BAR && place(b.bottom, innerX0, py1 - overlap, innerX1, box.height)) {
+      paint(b.bottom, [sx0, sy1 - edgeH - inset, sw, edgeH], [sx0, sy1 - glowH, sw, glowH]);
+    } else {
       place(b.bottom, 0, 0, 0, 0);
     }
-    state.overlay.style.opacity = lit ? "1" : "0";
+
+    var opacity = lit ? "1" : "0";
+    if (state.overlay.style.opacity !== opacity) state.overlay.style.opacity = opacity;
     state.last = {
       lit: lit,
       source: source.el.tagName.toLowerCase() + " " + source.width + "x" + source.height,
@@ -405,8 +546,9 @@
     return !!fs && (fs === container || fs.contains(container));
   }
 
-  function tick() {
-    state.timer = 0;
+  // One step: find the player, then draw. Returns the delay before the next
+  // step in ms, or 0 to run again on the next animation frame.
+  function step(now) {
     var container = findContainer();
     if (!container) {
       if (state.overlay) {
@@ -414,18 +556,16 @@
         resetDetection();
       }
       state.reason = "no player found: " + state.match;
-      schedule(IDLE_POLL_MS);
-      return;
+      return IDLE_POLL_MS;
     }
     if (container !== state.container) resetDetection();
     var video = videoOf(container);
     if (!video) {
       state.reason = "player has no <video> child";
-      schedule(IDLE_POLL_MS);
-      return;
+      return IDLE_POLL_MS;
     }
     ensureOverlay(container, video);
-    var source = state.enabled && !document.hidden && fullscreenOk(container) ? sourceOf(container, video) : null;
+    var source = state.enabled && !document.hidden && fullscreenOk(container) ? sourceOf(video) : null;
     state.reason = !state.enabled
       ? "switched off (A key)"
       : document.hidden
@@ -437,8 +577,7 @@
             : "drawing";
     if (!source) {
       state.overlay.style.opacity = "0";
-      schedule(IDLE_POLL_MS);
-      return;
+      return IDLE_POLL_MS;
     }
     if (source.el !== state.sourceEl) {
       // The picture moved between the <video> and the engine's canvas: bars
@@ -446,17 +585,31 @@
       resetDetection();
       state.sourceEl = source.el;
     }
-    render(container, source);
-    var rate = Math.max(1, Math.min(30, Number(config.updatesPerSecond) || DEFAULTS.updatesPerSecond));
-    // A paused picture does not change; a slow tick still follows seeks.
-    schedule(video.paused ? 500 : 1000 / rate);
+    render(container, video, source, now);
+    // Every frame while playing, so the edge keeps up with the picture and
+    // with window resizes; slower while a paused <video> shows a still.
+    return video.paused && source.el === video ? PAUSED_FRAME_MS : 0;
   }
 
-  function schedule(ms) {
-    if (state.timer) window.clearTimeout(state.timer);
-    state.timer = window.setTimeout(function () {
-      window.requestAnimationFrame(tick);
-    }, ms);
+  function loop(now) {
+    state.raf = 0;
+    var delay = step(now);
+    if (delay) {
+      state.timer = window.setTimeout(function () {
+        state.timer = 0;
+        state.raf = window.requestAnimationFrame(loop);
+      }, delay);
+    } else {
+      state.raf = window.requestAnimationFrame(loop);
+    }
+  }
+
+  function wake() {
+    if (state.timer) {
+      window.clearTimeout(state.timer);
+      state.timer = 0;
+    }
+    if (!state.raf) state.raf = window.requestAnimationFrame(loop);
   }
 
   // ------------------------------------------------------------ diagnose
@@ -472,6 +625,7 @@
       enabled: state.enabled,
       status: state.reason || "starting",
       player: state.match,
+      geometry: state.geometry || null,
       overlay: !!(state.overlay && state.overlay.isConnected),
       overlayOpacity: state.overlay ? state.overlay.style.opacity : null,
       last: state.last || null,
@@ -479,9 +633,11 @@
     };
     if (container) {
       info.containerClass = container.className;
-      info.containerChildren = Array.prototype.map.call(container.children, function (el) {
-        return el.tagName.toLowerCase() + (el.getAttribute(ATTR) ? "[ambient " + el.getAttribute(ATTR) + "]" : "");
-      }).join(" ");
+      info.containerChildren = Array.prototype.map
+        .call(container.children, function (el) {
+          return el.tagName.toLowerCase() + (el.getAttribute(ATTR) ? "[ambient " + el.getAttribute(ATTR) + "]" : "");
+        })
+        .join(" ");
     }
     if (video) {
       info.video = {
@@ -492,6 +648,7 @@
         src: (video.currentSrc || "").split(":")[0] || "none",
       };
       var surface = video.previousElementSibling;
+      while (surface && surface.hasAttribute(ATTR)) surface = surface.previousElementSibling;
       if (surface && surface.tagName === "DIV") {
         info.engine = {
           display: surface.style.display || "shown",
@@ -544,7 +701,7 @@
     state.enabled = value;
     writeEnabled(value);
     toast(value ? TEXT.on : TEXT.off);
-    schedule(0);
+    wake();
   }
 
   window.addEventListener(
@@ -558,12 +715,9 @@
     true,
   );
 
-  document.addEventListener("visibilitychange", function () {
-    schedule(document.hidden ? IDLE_POLL_MS : 0);
-  });
-  document.addEventListener("fullscreenchange", function () {
-    schedule(0);
-  });
+  document.addEventListener("visibilitychange", wake);
+  document.addEventListener("fullscreenchange", wake);
+  window.addEventListener("resize", wake);
 
   window.__siloAmbientCinema = {
     version: config.version || "dev",
@@ -580,5 +734,5 @@
   if (window.console && console.info) {
     console.info("[Ambient Cinema] " + (config.version || "dev") + " loaded. Diagnose: __siloAmbientCinema.diagnose()");
   }
-  schedule(0);
+  wake();
 })();

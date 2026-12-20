@@ -1,6 +1,6 @@
 # Ambient Cinema für Silo
 
-„Kinolicht“ wie bei YouTube für den Web-Player des [Silo Media Servers](https://siloserver.org): Die schwarzen Balken neben dem Bild werden mit einem weichen Schein in den Farben des Films gefüllt.
+„Kinolicht“ wie bei YouTube für den Web-Player des [Silo Media Servers](https://siloserver.org): Die schwarzen Balken neben dem Bild werden mit den Farben des Films gefüllt. Direkt an der Kante läuft das Bild nahtlos und bei jedem Frame weiter, nach außen geht es in einen weichen Schein über, der ins Schwarze ausläuft.
 
 ![4:3-Inhalt auf einem 16:9-Bildschirm: Die Seiten leuchten in den Randfarben des Bildes](docs/preview-4-3.png)
 
@@ -55,7 +55,7 @@ Unter **Administration → Plugins → Ambient Cinema** findest du den Bereich *
 | Brightness (%) | 55 | Helligkeit des Scheins im Vergleich zum Bild. |
 | Saturation (%) | 130 | Farbsättigung. 100 lässt die Farben, wie sie sind. |
 | Blur (px) | 40 | Wie weich der Schein ist. |
-| Updates per second | 10 | Wie oft der Schein dem Bild folgt. Weniger spart Strom, Übergänge bleiben trotzdem weich. |
+| Updates per second | 15 | Wie oft der weiche Schein weiter außen dem Bild folgt. Die Kante direkt am Bild folgt immer jedem Frame. |
 | Detect black bars inside the video | an | Leuchtet auch Balken aus, die Teil der Videodatei sind. |
 | Only in fullscreen | aus | Nur leuchten, wenn der Browser im Vollbild ist. |
 

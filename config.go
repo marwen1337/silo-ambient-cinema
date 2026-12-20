@@ -30,7 +30,7 @@ func DefaultConfig() Config {
 		Brightness:       55,
 		Saturation:       130,
 		Blur:             40,
-		UpdatesPerSecond: 10,
+		UpdatesPerSecond: 15,
 		DetectBars:       true,
 		FullscreenOnly:   false,
 	}
