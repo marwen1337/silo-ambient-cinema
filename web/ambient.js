@@ -44,6 +44,13 @@
   // so well beyond every corner.
   var GRADIENT = "radial-gradient(ellipse 100% 100% at 50% 50%, #000 0%, rgba(0,0,0,.2) 100%)";
 
+  // Dithering against banding: dark gradients have only a few 8-bit steps,
+  // which show as rings. A faint, static noise at one noise pixel per device
+  // pixel breaks the steps' edges up. NOISE_OPACITY of a texture spread
+  // around mid-grey moves each pixel by about two levels at most.
+  var NOISE_SIZE = 128;
+  var NOISE_OPACITY = 0.03;
+
   var german = /^de\b/i.test(navigator.language || "");
   var TEXT = german
     ? { on: "Kinolicht an", off: "Kinolicht aus" }
@@ -350,10 +357,45 @@
       "transition:opacity .6s ease, background-color " + fade + "s ease";
     overlay.style.webkitMaskImage = GRADIENT;
     overlay.style.maskImage = GRADIENT;
+    var tile = noiseTile();
+    if (tile) {
+      var dither = document.createElement("div");
+      var size = NOISE_SIZE / (window.devicePixelRatio || 1);
+      dither.style.cssText =
+        "position:absolute;inset:0;opacity:" + NOISE_OPACITY + ";" +
+        "background-image:url(" + tile + ");background-size:" + size + "px " + size + "px;" +
+        "image-rendering:pixelated";
+      overlay.appendChild(dither);
+    }
     container.insertBefore(overlay, video.nextSibling);
     state.overlay = overlay;
     state.container = container;
     state.clip = "";
+  }
+
+  var noiseURL = null;
+
+  // A tile of triangular-distributed grey noise, made once.
+  function noiseTile() {
+    if (noiseURL !== null) return noiseURL;
+    noiseURL = "";
+    try {
+      var canvas = document.createElement("canvas");
+      canvas.width = NOISE_SIZE;
+      canvas.height = NOISE_SIZE;
+      var ctx = canvas.getContext("2d");
+      var img = ctx.createImageData(NOISE_SIZE, NOISE_SIZE);
+      for (var i = 0; i < img.data.length; i += 4) {
+        var v = Math.round((Math.random() + Math.random()) * 127.5);
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+        img.data[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      noiseURL = canvas.toDataURL("image/png");
+    } catch (e) {
+      /* no dithering then */
+    }
+    return noiseURL;
   }
 
   function removeOverlay() {
