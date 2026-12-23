@@ -3,7 +3,7 @@
     {
       "manifest": {
         "plugin_id": "marwen1337.ambient-cinema",
-        "version": "0.3.0",
+        "version": "0.3.1",
         "silo_api_version": "v1",
         "supported_platforms": [
           {
@@ -46,7 +46,7 @@
                 {
                   "key": "enabled",
                   "label": "Glow on by default",
-                  "description": "Viewers can still switch it on or off in the player with the A key; that choice is kept in their browser.",
+                  "description": "Viewers can still switch it on or off in the player's More menu or with the A key; that choice is kept in their browser.",
                   "control": 5,
                   "default_value": true
                 },
@@ -152,7 +152,7 @@
           "display_name": "Ambient Cinema",
           "summary": "Fills the black bars beside the picture with the film's colours, like YouTube's ambient mode.",
           "description_markdown": "Ambient Cinema lights the empty bars beside (and optionally above and below) the picture in Silo's web player. Every few seconds it measures the picture's average colour and fades a soft gradient from the middle of the screen to it, so a 4:3 show or a 16:9 film on an ultrawide screen no longer sits in a black void.\n\nSilo has no way for a plugin to add scripts to its web app, so a reverse proxy (Traefik or Caddy) adds the plugin's script to Silo's pages; the README shows how.\n\nThe effect runs entirely in the browser; the plugin only serves the script and your settings. It works in the web app only, not in the native apps.",
-          "setup_markdown": "1. Install the plugin and enable it.\n2. Have your reverse proxy add `<script src=\"/api/v2/plugin-content/plugins/<installation id>/ambient.js\" defer></script>` before `</head>` of Silo's pages, as the README describes.\n3. Optionally adjust the look under **Appearance**.\n4. Play something. Press **A** in the player to switch the colour on or off.",
+          "setup_markdown": "1. Install the plugin and enable it.\n2. Have your reverse proxy add `<script src=\"/api/v2/plugin-content/plugins/<installation id>/ambient.js\" defer></script>` before `</head>` of Silo's pages, as the README describes.\n3. Optionally adjust the look under **Appearance**.\n4. Play something. Switch the colour on or off in the player's **More** menu (right below **Fill screen**) or with the **A** key.",
           "homepage_url": "https://github.com/marwen1337/silo-ambient-cinema",
           "source_url": "https://github.com/marwen1337/silo-ambient-cinema",
           "support_url": "https://github.com/marwen1337/silo-ambient-cinema/issues",
@@ -163,31 +163,31 @@
         }
       },
       "repo_url": "https://github.com/marwen1337/silo-ambient-cinema",
-      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.0/checksums.txt",
+      "checksums_url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.1/checksums.txt",
       "binaries": {
         "darwin/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.0/plugin-darwin-arm64",
-          "checksum": "7dbc88468b7aee08bce93b25a9ebcc308ab6782cfd88312c46935fb1cd825eac"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.1/plugin-darwin-arm64",
+          "checksum": "75c83d4e80bcc732ac3937b19ce2022deb75d623b46764df46770cc53e6d5d6b"
         },
         "freebsd/amd64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.0/plugin-freebsd-amd64",
-          "checksum": "d11d5734fdd310a640e288778eabc24c0dd10c99ab79d7086f1d665dda47af15"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.1/plugin-freebsd-amd64",
+          "checksum": "41fe0607e74d9a0c0c07101f5127041fbd951c4d8b0fecff1c26ada5229c9282"
         },
         "freebsd/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.0/plugin-freebsd-arm64",
-          "checksum": "3271bb3b92bba144ccc5f29402840f6e502ba85d55bdd7625b2385a356a64059"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.1/plugin-freebsd-arm64",
+          "checksum": "b2e931f5451cfbac7e9fd633b2e9ac806e7b7b68796b89e5e2bf750797957b4b"
         },
         "linux/amd64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.0/plugin-linux-amd64",
-          "checksum": "bfe99eb3153eef7c5465a5f886673dad4004cb344e13f05f45aa19cb74f52d11"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.1/plugin-linux-amd64",
+          "checksum": "c67279b577ca3b76ff215d188df5d2140546c91c524f2c7886d3e407711990c3"
         },
         "linux/arm64": {
-          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.0/plugin-linux-arm64",
-          "checksum": "b636563577c844c1b2e7e60e23802f97b2a3fbb9de9a9676274bfa3311e264a8"
+          "url": "https://github.com/marwen1337/silo-ambient-cinema/releases/download/v0.3.1/plugin-linux-arm64",
+          "checksum": "610fb3d9fa05b54a2178856ddb3cb45c525db9700649cd0e2c58dd88c95d1ceb"
         }
       },
-      "tag": "v0.3.0",
-      "source_commit": "d2bae4e4694fcf55c5f139fd9f4d9b1bccc557aa"
+      "tag": "v0.3.1",
+      "source_commit": "39f1f0ba475c6723a496e6e291e7e0d0835ea17d"
     }
   ]
 }
