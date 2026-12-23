@@ -11,7 +11,6 @@ build:
 test:
 	go test ./...
 	node --check web/ambient.js
-	node --check web/cinema.js
 
 vet:
 	go vet ./...

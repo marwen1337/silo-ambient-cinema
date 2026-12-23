@@ -79,7 +79,7 @@ func TestIndexIsReadableBySilo(t *testing.T) {
 	if m.GetPluginId() != "marwen1337.ambient-cinema" || "v"+m.GetVersion() != tag || m.GetChecksum() != "" {
 		t.Fatalf("manifest identity = %q %q %q", m.GetPluginId(), m.GetVersion(), m.GetChecksum())
 	}
-	if m.GetSiloApiVersion() != "v1" || len(m.GetHttpRoutes()) != 4 || m.GetPresentation().GetDisplayName() == "" {
+	if m.GetSiloApiVersion() != "v1" || len(m.GetHttpRoutes()) != 1 || m.GetPresentation().GetDisplayName() == "" {
 		t.Fatal("manifest lost fields on the way through encoding/json")
 	}
 	fields := m.GetGlobalConfigSchema()[0].GetAdminForm().GetFields()

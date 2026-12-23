@@ -46,7 +46,7 @@ func (r *routes) Configure(_ context.Context, entries []*pluginv1.ConfigEntry) e
 	cfg, err := ParseConfig(entries)
 	if err != nil {
 		// A value the script cannot use falls back to the defaults instead of
-		// stopping the plugin, which would take the Cinema page down with it.
+		// stopping the plugin, which would take the script down with it.
 		r.logger.Warn("configure: using default appearance", "error", err)
 	}
 	r.mu.Lock()
@@ -66,21 +66,6 @@ func (r *routes) Handle(_ context.Context, req *pluginv1.HandleHTTPRequest) (*pl
 		return plainResponse(http.StatusMethodNotAllowed, "method not allowed"), nil
 	}
 	switch req.GetPath() {
-	case "/":
-		// The sidebar entry needs a signed-in viewer, but the page it opens
-		// is public so a bookmark keeps working after the five-minute plugin
-		// launch cookie expires. The relative target stays on Silo's origin.
-		return &pluginv1.HandleHTTPResponse{
-			StatusCode: http.StatusFound,
-			Headers: map[string]string{
-				"Location":      "cinema",
-				"Cache-Control": "no-store",
-			},
-		}, nil
-	case "/cinema":
-		return r.file(req, "web/cinema.html", "text/html; charset=utf-8", nil)
-	case "/cinema.js":
-		return r.file(req, "web/cinema.js", "text/javascript; charset=utf-8", nil)
 	case "/ambient.js":
 		return r.file(req, "web/ambient.js", "text/javascript; charset=utf-8", r.injectConfig)
 	default:

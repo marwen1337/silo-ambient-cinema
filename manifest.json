@@ -1,14 +1,14 @@
 {
   "plugin_id": "marwen1337.ambient-cinema",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "category": "Playback",
   "presentation": {
     "display_name": "Ambient Cinema",
     "summary": "Fills the black bars beside the picture with the film's colours, like YouTube's ambient mode.",
-    "description_markdown": "Ambient Cinema lights the empty bars beside (and optionally above and below) the picture in Silo's web player. Every few seconds it measures the picture's average colour and fades a soft gradient from the middle of the screen to it, so a 4:3 show or a 16:9 film on an ultrawide screen no longer sits in a black void.\n\nSilo has no way for a plugin to add scripts to its web app, so the plugin brings its own entry point: a **Cinema** page in the sidebar that opens Silo with the effect switched on. A reverse proxy can instead add the script to every page (see the README).\n\nThe effect runs entirely in the browser; the plugin only serves the script and your settings. It works in the web app only, not in the native apps.",
-    "setup_markdown": "1. Install the plugin and enable it.\n2. Optionally adjust the look under **Appearance**.\n3. Open **Cinema** in the sidebar (or bookmark that page) and play something. Press **A** in the player to switch the glow on or off.\n4. For the effect on Silo's normal address instead, add the script with your reverse proxy as described in the README.",
+    "description_markdown": "Ambient Cinema lights the empty bars beside (and optionally above and below) the picture in Silo's web player. Every few seconds it measures the picture's average colour and fades a soft gradient from the middle of the screen to it, so a 4:3 show or a 16:9 film on an ultrawide screen no longer sits in a black void.\n\nSilo has no way for a plugin to add scripts to its web app, so a reverse proxy (Traefik or Caddy) adds the plugin's script to Silo's pages; the README shows how.\n\nThe effect runs entirely in the browser; the plugin only serves the script and your settings. It works in the web app only, not in the native apps.",
+    "setup_markdown": "1. Install the plugin and enable it.\n2. Have your reverse proxy add `<script src=\"/api/v2/plugin-content/plugins/<installation id>/ambient.js\" defer></script>` before `</head>` of Silo's pages, as the README describes.\n3. Optionally adjust the look under **Appearance**.\n4. Play something. Press **A** in the player to switch the colour on or off.",
     "homepage_url": "https://github.com/marwen1337/silo-ambient-cinema",
     "source_url": "https://github.com/marwen1337/silo-ambient-cinema",
     "support_url": "https://github.com/marwen1337/silo-ambient-cinema/issues",
@@ -44,31 +44,10 @@
       "type": "http_routes.v1",
       "id": "web",
       "display_name": "Ambient lighting script",
-      "description": "Serves the ambient lighting script, the Cinema page and its settings."
+      "description": "Serves the ambient lighting script with its settings."
     }
   ],
   "http_routes": [
-    {
-      "id": "entry",
-      "method": "GET",
-      "path": "/",
-      "access": "authenticated",
-      "navigable": true,
-      "navigation_label": "Cinema",
-      "navigation_kind": "user"
-    },
-    {
-      "id": "cinema-page",
-      "method": "GET",
-      "path": "/cinema",
-      "access": "public"
-    },
-    {
-      "id": "cinema-script",
-      "method": "GET",
-      "path": "/cinema.js",
-      "access": "public"
-    },
     {
       "id": "ambient-script",
       "method": "GET",

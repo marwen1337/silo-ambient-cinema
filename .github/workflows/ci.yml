@@ -47,7 +47,6 @@ jobs:
       - name: Browser scripts parse
         run: |
           node --check web/ambient.js
-          node --check web/cinema.js
 
       - name: Print manifest
         run: go run . manifest

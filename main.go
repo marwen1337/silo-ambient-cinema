@@ -1,6 +1,6 @@
 // Command plugin is the Ambient Cinema plugin for Silo. It serves a browser
-// script that lights the empty bars beside the picture in Silo's web player,
-// and a Cinema page that opens Silo with that script loaded.
+// script that colours the empty bars beside the picture in Silo's web
+// player; a reverse proxy adds the script to Silo's pages.
 package main
 
 import (

@@ -7,7 +7,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"strings"
 	"testing"
 
 	pluginv1 "github.com/Silo-Server/silo-plugin-sdk/pkg/pluginproto/silo/plugin/v1"
@@ -37,41 +36,17 @@ func TestManifestIsValidForCatalogs(t *testing.T) {
 	}
 }
 
-// Silo refuses a navigable route with public access, and the script and the
-// Cinema page must stay public so bookmarks and the reverse-proxy setup work
-// without a plugin launch cookie.
+// The script must stay public: the reverse proxy adds it to Silo's pages
+// for every visitor, without a plugin launch cookie.
 func TestRouteAccess(t *testing.T) {
 	m := loadManifest(t)
-	want := map[string]string{
-		"/":           "authenticated",
-		"/cinema":     "public",
-		"/cinema.js":  "public",
-		"/ambient.js": "public",
+	routes := m.GetHttpRoutes()
+	if len(routes) != 1 || routes[0].GetPath() != "/ambient.js" {
+		t.Fatalf("routes = %v", routes)
 	}
-	for _, route := range m.GetHttpRoutes() {
-		access, ok := want[route.GetPath()]
-		if !ok {
-			t.Errorf("unexpected route %q", route.GetPath())
-			continue
-		}
-		delete(want, route.GetPath())
-		if route.GetAccess() != access {
-			t.Errorf("%s access = %q, want %q", route.GetPath(), route.GetAccess(), access)
-		}
-		if route.GetMethod() != http.MethodGet || route.GetStaticAsset() {
-			t.Errorf("%s must be a dynamic GET route", route.GetPath())
-		}
-		if route.GetNavigable() {
-			if route.GetAccess() == "public" {
-				t.Errorf("%s is navigable and public", route.GetPath())
-			}
-			if route.GetNavigationKind() != "user" || route.GetNavigationLabel() == "" {
-				t.Errorf("%s navigation = %q/%q", route.GetPath(), route.GetNavigationKind(), route.GetNavigationLabel())
-			}
-		}
-	}
-	for path := range want {
-		t.Errorf("missing route %q", path)
+	r := routes[0]
+	if r.GetAccess() != "public" || r.GetMethod() != http.MethodGet || r.GetStaticAsset() || r.GetNavigable() {
+		t.Fatalf("/ambient.js = %v", r)
 	}
 }
 
@@ -156,18 +131,9 @@ func get(t *testing.T, r *routes, path string, headers map[string]string) *plugi
 	return resp
 }
 
-func TestEntryRedirectsToCinemaPage(t *testing.T) {
-	resp := get(t, newTestRoutes(), "/", nil)
-	if resp.GetStatusCode() != http.StatusFound || resp.GetHeaders()["Location"] != "cinema" {
-		t.Fatalf("got %d %v", resp.GetStatusCode(), resp.GetHeaders())
-	}
-}
-
 func TestFilesAndContentTypes(t *testing.T) {
 	r := newTestRoutes()
 	for path, contentType := range map[string]string{
-		"/cinema":     "text/html; charset=utf-8",
-		"/cinema.js":  "text/javascript; charset=utf-8",
 		"/ambient.js": "text/javascript; charset=utf-8",
 	} {
 		resp := get(t, r, path, nil)
@@ -181,8 +147,10 @@ func TestFilesAndContentTypes(t *testing.T) {
 			t.Errorf("GET %s has no ETag", path)
 		}
 	}
-	if resp := get(t, r, "/nope", nil); resp.GetStatusCode() != http.StatusNotFound {
-		t.Errorf("unknown path = %d", resp.GetStatusCode())
+	for _, gone := range []string{"/", "/cinema", "/cinema.js", "/nope"} {
+		if resp := get(t, r, gone, nil); resp.GetStatusCode() != http.StatusNotFound {
+			t.Errorf("GET %s = %d", gone, resp.GetStatusCode())
+		}
 	}
 	resp, _ := r.Handle(context.Background(), &pluginv1.HandleHTTPRequest{Method: http.MethodPost, Path: "/ambient.js"})
 	if resp.GetStatusCode() != http.StatusMethodNotAllowed {
@@ -247,12 +215,5 @@ func TestConditionalRequests(t *testing.T) {
 	_ = r.Configure(context.Background(), []*pluginv1.ConfigEntry{{Key: configKey, Value: value}})
 	if next := get(t, r, "/ambient.js", nil).GetHeaders()["ETag"]; next == etag {
 		t.Error("ETag did not change with the settings")
-	}
-}
-
-func TestCinemaPageLoadsItsScriptRelatively(t *testing.T) {
-	page := string(get(t, newTestRoutes(), "/cinema", nil).GetBody())
-	if !strings.Contains(page, `<script src="cinema.js">`) || !strings.Contains(page, `allow="fullscreen;`) {
-		t.Fatal("cinema page must load cinema.js relatively and allow fullscreen")
 	}
 }

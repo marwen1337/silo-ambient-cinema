@@ -14,10 +14,7 @@
 
 ## Wie es funktioniert
 
-Silo bietet Plugins keine Möglichkeit, eigenes JavaScript in die Weboberfläche zu laden. Silo-Plugins laufen auf dem Server, und Silo zeichnet nur Oberflächen für Plugin-Typen, die es kennt, z. B. den Anmeldebutton eines Login-Plugins. Das Plugin geht deshalb einen von zwei Wegen:
-
-1. **Cinema-Seite (ohne weitere Einrichtung):** Das Plugin hängt den Eintrag **Cinema** in die Seitenleiste. Die Seite liegt auf Silos eigener Adresse, zeigt die komplette Silo-Oberfläche bildschirmfüllend in einem Frame und lädt dort das Kinolicht-Skript. Weil Seite und Silo vom selben Ursprung kommen, erlaubt Silos Content-Security-Policy das Skript.
-2. **Reverse Proxy (nahtlos, optional):** Traefik oder Caddy fügt das Skript in jede Silo-Seite ein. Dann gibt es das Kinolicht auch unter Silos normaler Adresse. Siehe [unten](#optional-kinolicht-auf-silos-normaler-adresse).
+Silo bietet Plugins keine Möglichkeit, eigenes JavaScript in die Weboberfläche zu laden. Silo-Plugins laufen auf dem Server, und Silo zeichnet nur Oberflächen für Plugin-Typen, die es kennt, z. B. den Anmeldebutton eines Login-Plugins. Das Plugin liefert deshalb nur das Skript samt Einstellungen aus, und dein Reverse Proxy (Traefik oder Caddy) fügt es in jede Silo-Seite ein. Siehe [Reverse Proxy einrichten](#reverse-proxy-einrichten).
 
 Das Kinolicht gibt es nur in der Weboberfläche. Die nativen Apps (iOS, tvOS, Android) kann ein Plugin nicht verändern.
 
@@ -62,22 +59,13 @@ Unter **Administration → Plugins → Ambient Cinema** findest du den Bereich *
 
 ## Benutzung
 
-1. Klicke in der Seitenleiste unter den Apps auf **Cinema**. Silo öffnet sich wie gewohnt, nur mit Kinolicht.
-2. Spiele etwas ab. In der Adresszeile steht jetzt etwas wie `https://silo.example.com/api/v2/plugin-content/plugins/7/cinema#/…`.
-3. **Lege dir ein Lesezeichen auf diese Seite an.** Sie funktioniert auch später direkt, ohne Umweg über die Seitenleiste. Die aktuelle Silo-Seite steht hinter dem `#`, deshalb landest du nach dem Neuladen wieder am selben Ort.
-4. Mit **A** schaltest du das Kinolicht im Player ein oder aus.
+Sobald der Reverse Proxy das Skript einfügt, ist das Kinolicht in Silos Player einfach da. Mit **A** schaltest du es im Player ein oder aus. Die Wahl merkt sich der Browser.
 
-Gut zu wissen:
+## Reverse Proxy einrichten
 
-- **Anmeldung:** Anbieter für Single Sign-on (z. B. Pocket ID oder Authelia) lassen sich meist nicht in einem Frame anzeigen. Wenn du nicht angemeldet bist, wechselt die Cinema-Seite deshalb zur normalen Silo-Anmeldung. Danach öffnest du **Cinema** wieder über die Seitenleiste oder dein Lesezeichen.
-- **Vollbild** funktioniert wie gewohnt über den Player-Button oder die Taste **F**.
-- **Klickst du innerhalb der Cinema-Seite noch einmal auf „Cinema“**, bleibt es bei einer Ebene. Es entsteht kein Frame im Frame.
+Der Proxy fügt in jede Silo-Seite ein `<script>` ein, das das Kinolicht-Skript vom Plugin lädt. Das Skript erkennt doppeltes Laden und läuft nur einmal.
 
-## Optional: Kinolicht auf Silos normaler Adresse
-
-Wenn Silo hinter Traefik oder Caddy läuft, kann der Proxy das Skript in jede Silo-Seite einfügen. Dann brauchst du die Cinema-Seite nicht. Das Skript erkennt doppeltes Laden und läuft nur einmal.
-
-**Installations-ID herausfinden:** Öffne einmal **Cinema** in der Seitenleiste. Die Zahl in der Adresse nach `/plugins/` ist die ID, im Beispiel oben die `7`. Das Skript liegt dann unter:
+**Installations-ID herausfinden:** Öffne die Entwicklertools des Browsers (`F12`) mit dem Tab **Netzwerk** und rufe in Silo **Administration → Plugins** auf. Klicke die Anfrage `installations` an und such in ihrer Antwort den Eintrag mit `"plugin_id": "marwen1337.ambient-cinema"`. Dessen `id` ist die Installations-ID, im Beispiel unten die `7`. Das Skript liegt dann unter:
 
 ```
 /api/v2/plugin-content/plugins/7/ambient.js
@@ -227,9 +215,9 @@ silo.example.com {
 
 ## Fehlersuche
 
-- **Kein Eintrag „Cinema“ in der Seitenleiste:** Prüfe, ob das Plugin unter **Administration → Plugins → Installiert** aktiviert ist, und lade die Seite neu.
+- **Skript lädt nicht (404):** Prüfe, ob das Plugin unter **Administration → Plugins → Installiert** aktiviert ist und die ID in der Proxy-Konfiguration stimmt.
 - **Keine Farbe am Rand:** Das Kinolicht leuchtet nur, wenn neben dem Bild wirklich Platz ist. Ein 16:9-Film auf einem 16:9-Bildschirm füllt alles aus. Bei Breitbildfilmen (21:9) liegen die Balken oben und unten, die leuchten nur mit **Where to glow → All sides**. Prüfe auch, ob du das Kinolicht mit **A** ausgeschaltet hast.
-- **Diagnose:** Öffne die Entwicklertools des Browsers (`F12`) und wechsle zur Konsole. Auf der Cinema-Seite tippst du `ambientDebug()`, auf Silos normaler Adresse (mit Reverse Proxy) `__siloAmbientCinema.diagnose()`. Unter `status` steht, warum nichts gezeichnet wird, darunter, welchen Player und welche Bildquelle das Skript gefunden hat. Die Zeile `[Ambient Cinema] … loaded` in der Konsole zeigt, dass das Skript geladen wurde.
+- **Diagnose:** Öffne die Entwicklertools des Browsers (`F12`) und wechsle zur Konsole. Dort tippst du `__siloAmbientCinema.diagnose()`. Unter `status` steht, warum nichts gezeichnet wird, darunter, welchen Player und welche Bildquelle das Skript gefunden hat. Die Zeile `[Ambient Cinema] … loaded` in der Konsole zeigt, dass das Skript geladen wurde.
 - **Das Plugin startet nicht:** Unter **Administration → Plugins → Ambient Cinema** zeigt Silo den Status und Fehler an.
 
 ## Entwicklung
@@ -244,7 +232,6 @@ make manifest   # Manifest so ausgeben, wie Silo es liest
 | Pfad | Inhalt |
 |---|---|
 | `web/ambient.js` | Das Kinolicht im Browser. Erkennt den Player und die Balken, misst die Farbe und legt den Verlauf um das Bild. |
-| `web/cinema.html`, `web/cinema.js` | Die Cinema-Seite mit Silo im Frame. |
 | `routes.go`, `config.go` | Die HTTP-Routen des Plugins und die Einstellungen. |
 | `manifest.json` | Plugin-Manifest mit Routen, Einstellungsformular und Beschreibung. |
 | `cmd/repository-json` | Erzeugt `repository.json` für ein Release. |
