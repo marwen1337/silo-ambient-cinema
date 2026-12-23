@@ -51,10 +51,15 @@
   var NOISE_SIZE = 128;
   var NOISE_OPACITY = 0.03;
 
-  var german = /^de\b/i.test(navigator.language || "");
-  var TEXT = german
-    ? { on: "Kinolicht an", off: "Kinolicht aus" }
-    : { on: "Ambient light on", off: "Ambient light off" };
+  // Silo sets <html lang> to the viewer's interface language.
+  function german() {
+    return /^de\b/i.test(document.documentElement.lang || navigator.language || "");
+  }
+  function text(key) {
+    var de = { on: "Kinolicht an", off: "Kinolicht aus", item: "Kinolicht" };
+    var en = { on: "Ambient light on", off: "Ambient light off", item: "Ambient light" };
+    return (german() ? de : en)[key];
+  }
 
   // ---------------------------------------------------------------- state
 
@@ -472,7 +477,7 @@
     ensureOverlay(container, video);
     var source = state.enabled && !document.hidden && fullscreenOk(container) ? sourceOf(video) : null;
     state.reason = !state.enabled
-      ? "switched off (A key)"
+      ? "switched off (A key or More menu)"
       : document.hidden
         ? "tab hidden"
         : !fullscreenOk(container)
@@ -619,9 +624,96 @@
   function setEnabled(value) {
     state.enabled = value;
     writeEnabled(value);
-    toast(value ? TEXT.on : TEXT.off);
+    toast(text(value ? "on" : "off"));
+    syncMenuItems();
     wake();
   }
+
+  // ----------------------------------------------------------- menu item
+
+  // A switch in the player's More menu, right below Silo's "Fill screen",
+  // built like Silo's own items so it looks and works like them (arrow keys
+  // included: the menu finds its items when a key is pressed).
+  var MENU_ATTR = "data-silo-ambient-menu";
+  var SUN_PATHS = [
+    "M12 2v2",
+    "M12 20v2",
+    "m4.93 4.93 1.41 1.41",
+    "m17.66 17.66 1.41 1.41",
+    "M2 12h2",
+    "M20 12h2",
+    "m6.34 17.66-1.41 1.41",
+    "m19.07 4.93-1.41 1.41",
+  ];
+
+  function sunIcon(model) {
+    var NS = "http://www.w3.org/2000/svg";
+    var svg = document.createElementNS(NS, "svg");
+    // Same size, stroke and classes as Silo's icon beside it.
+    Array.prototype.forEach.call(model.attributes, function (a) {
+      svg.setAttribute(a.name, a.value);
+    });
+    svg.setAttribute("class", "lucide lucide-sun");
+    var circle = document.createElementNS(NS, "circle");
+    circle.setAttribute("cx", "12");
+    circle.setAttribute("cy", "12");
+    circle.setAttribute("r", "4");
+    svg.appendChild(circle);
+    SUN_PATHS.forEach(function (d) {
+      var path = document.createElementNS(NS, "path");
+      path.setAttribute("d", d);
+      svg.appendChild(path);
+    });
+    return svg;
+  }
+
+  function addMenuItems() {
+    var icons = document.querySelectorAll(".player-menu-surface svg.lucide-scaling");
+    for (var i = 0; i < icons.length; i++) {
+      var fill = icons[i].closest('[role="menuitemcheckbox"]');
+      if (!fill || !fill.parentNode) continue;
+      var next = fill.nextElementSibling;
+      if (next && next.hasAttribute(MENU_ATTR)) continue;
+      var item = document.createElement("button");
+      item.type = "button";
+      item.setAttribute("role", "menuitemcheckbox");
+      item.setAttribute(MENU_ATTR, "");
+      item.className = fill.className;
+      var iconBox = document.createElement("span");
+      iconBox.setAttribute("aria-hidden", "true");
+      var fillIconBox = icons[i].parentElement;
+      iconBox.className = fillIconBox ? fillIconBox.className : "hud-item-icon";
+      iconBox.appendChild(sunIcon(icons[i]));
+      var label = document.createElement("span");
+      label.textContent = text("item");
+      var toggle = document.createElement("span");
+      toggle.setAttribute("aria-hidden", "true");
+      var fillSwitch = fill.querySelector(".hud-switch");
+      toggle.className = fillSwitch ? fillSwitch.className : "hud-switch";
+      item.appendChild(iconBox);
+      item.appendChild(label);
+      item.appendChild(toggle);
+      item.addEventListener("click", function (event) {
+        // Stay open, like Fill screen, and keep the click from Silo's player.
+        event.stopPropagation();
+        setEnabled(!state.enabled);
+      });
+      fill.parentNode.insertBefore(item, fill.nextSibling);
+    }
+    syncMenuItems();
+  }
+
+  function syncMenuItems() {
+    var items = document.querySelectorAll("[" + MENU_ATTR + "]");
+    for (var i = 0; i < items.length; i++) {
+      items[i].setAttribute("aria-checked", state.enabled ? "true" : "false");
+    }
+  }
+
+  // Menus open and close at any time; add the item whenever one appears.
+  // The observer runs before the next paint, so the menu never shows
+  // without it.
+  new MutationObserver(addMenuItems).observe(document.documentElement, { childList: true, subtree: true });
 
   window.addEventListener(
     "keydown",

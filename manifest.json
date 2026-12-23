@@ -1,6 +1,6 @@
 {
   "plugin_id": "marwen1337.ambient-cinema",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "checksum": "__CHECKSUM__",
   "silo_api_version": "v1",
   "category": "Playback",
@@ -8,7 +8,7 @@
     "display_name": "Ambient Cinema",
     "summary": "Fills the black bars beside the picture with the film's colours, like YouTube's ambient mode.",
     "description_markdown": "Ambient Cinema lights the empty bars beside (and optionally above and below) the picture in Silo's web player. Every few seconds it measures the picture's average colour and fades a soft gradient from the middle of the screen to it, so a 4:3 show or a 16:9 film on an ultrawide screen no longer sits in a black void.\n\nSilo has no way for a plugin to add scripts to its web app, so a reverse proxy (Traefik or Caddy) adds the plugin's script to Silo's pages; the README shows how.\n\nThe effect runs entirely in the browser; the plugin only serves the script and your settings. It works in the web app only, not in the native apps.",
-    "setup_markdown": "1. Install the plugin and enable it.\n2. Have your reverse proxy add `<script src=\"/api/v2/plugin-content/plugins/<installation id>/ambient.js\" defer></script>` before `</head>` of Silo's pages, as the README describes.\n3. Optionally adjust the look under **Appearance**.\n4. Play something. Press **A** in the player to switch the colour on or off.",
+    "setup_markdown": "1. Install the plugin and enable it.\n2. Have your reverse proxy add `<script src=\"/api/v2/plugin-content/plugins/<installation id>/ambient.js\" defer></script>` before `</head>` of Silo's pages, as the README describes.\n3. Optionally adjust the look under **Appearance**.\n4. Play something. Switch the colour on or off in the player's **More** menu (right below **Fill screen**) or with the **A** key.",
     "homepage_url": "https://github.com/marwen1337/silo-ambient-cinema",
     "source_url": "https://github.com/marwen1337/silo-ambient-cinema",
     "support_url": "https://github.com/marwen1337/silo-ambient-cinema/issues",
@@ -68,7 +68,7 @@
           {
             "key": "enabled",
             "label": "Glow on by default",
-            "description": "Viewers can still switch it on or off in the player with the A key; that choice is kept in their browser.",
+            "description": "Viewers can still switch it on or off in the player's More menu or with the A key; that choice is kept in their browser.",
             "control": "ADMIN_FORM_CONTROL_SWITCH",
             "default_value": true
           },

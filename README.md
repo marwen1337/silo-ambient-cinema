@@ -7,7 +7,7 @@
 - Leuchtet links und rechts (z. B. 4:3-Serien auf 16:9 oder 16:9 auf Ultrawide), auf Wunsch auch oben und unten.
 - Erkennt auch Balken, die im Video selbst stecken, etwa eine 4:3-Serie, die als 16:9-Datei gespeichert ist.
 - Sparsam: Pro Messung wird nur ein winziges Vorschaubild gelesen, den Farbwechsel übernimmt eine CSS-Überblendung.
-- Taste **A** im Player schaltet das Kinolicht ein oder aus. Die Wahl merkt sich der Browser.
+- Ein- und ausschalten im Player über **Mehr → Kinolicht** (direkt unter „Bildschirm füllen“) oder die Taste **A**. Die Wahl merkt sich der Browser.
 - Alles läuft im Browser. Das Plugin liefert nur das Skript und die Einstellungen aus. Es werden keine Bilddaten verschickt.
 
 ![Breitbild-Film mit Kinolicht oben und unten (Einstellung „All sides“)](docs/preview-21-9-all.png)
@@ -59,7 +59,7 @@ Unter **Administration → Plugins → Ambient Cinema** findest du den Bereich *
 
 ## Benutzung
 
-Sobald der Reverse Proxy das Skript einfügt, ist das Kinolicht in Silos Player einfach da. Mit **A** schaltest du es im Player ein oder aus. Die Wahl merkt sich der Browser.
+Sobald der Reverse Proxy das Skript einfügt, ist das Kinolicht in Silos Player einfach da. Ein- und ausschalten kannst du es im Player über das Menü **Mehr** (die drei Punkte) mit dem Schalter **Kinolicht** direkt unter „Bildschirm füllen“, oder mit der Taste **A**. Die Wahl merkt sich der Browser.
 
 ## Reverse Proxy einrichten
 
@@ -216,7 +216,7 @@ silo.example.com {
 ## Fehlersuche
 
 - **Skript lädt nicht (404):** Prüfe, ob das Plugin unter **Administration → Plugins → Installiert** aktiviert ist und die ID in der Proxy-Konfiguration stimmt.
-- **Keine Farbe am Rand:** Das Kinolicht leuchtet nur, wenn neben dem Bild wirklich Platz ist. Ein 16:9-Film auf einem 16:9-Bildschirm füllt alles aus. Bei Breitbildfilmen (21:9) liegen die Balken oben und unten, die leuchten nur mit **Where to glow → All sides**. Prüfe auch, ob du das Kinolicht mit **A** ausgeschaltet hast.
+- **Keine Farbe am Rand:** Das Kinolicht leuchtet nur, wenn neben dem Bild wirklich Platz ist. Ein 16:9-Film auf einem 16:9-Bildschirm füllt alles aus. Bei Breitbildfilmen (21:9) liegen die Balken oben und unten, die leuchten nur mit **Where to glow → All sides**. Prüfe auch, ob das Kinolicht im Menü **Mehr** oder mit **A** ausgeschaltet ist.
 - **Diagnose:** Öffne die Entwicklertools des Browsers (`F12`) und wechsle zur Konsole. Dort tippst du `__siloAmbientCinema.diagnose()`. Unter `status` steht, warum nichts gezeichnet wird, darunter, welchen Player und welche Bildquelle das Skript gefunden hat. Die Zeile `[Ambient Cinema] … loaded` in der Konsole zeigt, dass das Skript geladen wurde.
 - **Das Plugin startet nicht:** Unter **Administration → Plugins → Ambient Cinema** zeigt Silo den Status und Fehler an.
 
